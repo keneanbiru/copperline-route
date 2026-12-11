@@ -47,6 +47,13 @@ export interface RouterState {
 // Error classes, read from the provider's error text (Pi passes it in request.failed.message.errorMessage).
 export const ERR_RATE = /\b429\b|rate.?limit|quota|too many requests|resource.?exhausted/;
 export const ERR_DAILY = /per.?day|daily|perday|free-models-per-day|requests per day/;
+// Short windows: Google answers a per-minute token limit with "You exceeded your current quota … retry in 31s".
+export const ERR_SHORT_WINDOW = /per.?minute|perminute|retry (?:in|after) [\d.]+ ?s/i;
+/** Seconds the provider says to wait ("retry in 31.5s"), if it says so. */
+export function retryAfterSeconds(err: string): number | null {
+  const m = /retry (?:in|after) ([\d.]+) ?s/i.exec(err);
+  return m ? Math.ceil(Number(m[1])) + 2 : null;
+}
 export const ERR_TOO_BIG = /\b413\b|context.?(length|window)|maximum context|too (long|large)|token limit|exceeds the (maximum|limit)|prompt is too long/;
 export const ERR_TRANSIENT = /\b50[0234]\b|overload|unavailable|timed? ?out|econnreset|socket hang up|fetch failed|network/;
 
@@ -221,14 +228,15 @@ export class Router {
     if (!ERR_HOST_SPECIFIC.test(err)) return { reroute: false, why: "not a host-specific error (e.g. context overflow, handled by Pi compaction)", cooldownSeconds: 0 };
     const host = this.hostOf(failedModel);
     const n = this.reroutes.get(host) ?? 0;
-    if (n >= this.policy.errors.max_reroutes_per_host) return { reroute: false, why: `already rerouted ${n} times away from ${host}`, cooldownSeconds: 0 };
+    const short = ERR_SHORT_WINDOW.test(err); // a per-minute limit: temporary, so it does not count toward the cap
+    if (!short && n >= this.policy.errors.max_reroutes_per_host) return { reroute: false, why: `already rerouted ${n} times away from ${host}`, cooldownSeconds: 0 };
     const other = this.policy.rungs.flatMap((r) => r.models).some((m) => this.hostOf(m) !== host && available(m) && (this.cooldownUntil.get(this.hostOf(m)) ?? 0) <= nowMs);
     if (!other) return { reroute: false, why: "no other host is available", cooldownSeconds: 0 };
-    const lasting = /quota|billing|unauthori[sz]ed|forbidden|authori[sz]ation failed|invalid api key|api key not valid|permission denied|(?<![a-z0-9])(?:401|403)(?![a-z0-9])/i.test(err);
-    const secs = lasting ? this.policy.errors.daily_quota_cooldown_seconds : this.policy.errors.host_cooldown_seconds;
-    this.reroutes.set(host, n + 1);
+    const lasting = !short && /quota|billing|unauthori[sz]ed|forbidden|authori[sz]ation failed|invalid api key|api key not valid|permission denied|(?<![a-z0-9])(?:401|403)(?![a-z0-9])/i.test(err);
+    const secs = lasting ? this.policy.errors.daily_quota_cooldown_seconds : retryAfterSeconds(err) ?? this.policy.errors.host_cooldown_seconds;
+    if (!short) this.reroutes.set(host, n + 1);
     this.cool(failedModel, nowMs, secs);
-    return { reroute: true, why: `${host} failed with an error Pi does not retry; host cools down ${secs}s and the retry goes elsewhere`, cooldownSeconds: secs };
+    return { reroute: true, why: `${host} failed with an error Pi does not retry${short ? " (a per-minute limit)" : ""}; host cools down ${secs}s and the retry goes elsewhere`, cooldownSeconds: secs };
   }
 
   route(i: RouteInput): Decision {
@@ -267,8 +275,8 @@ export class Router {
       if (err.includes("copperline-route: rerouting")) {
         rules.push(`REROUTE: ${host} failed with an error Pi does not retry; it is cooling down, choosing another host`);
       } else if (ERR_RATE.test(err)) {
-        const daily = ERR_DAILY.test(err);
-        const secs = daily ? p.errors.daily_quota_cooldown_seconds : p.errors.host_cooldown_seconds;
+        const daily = ERR_DAILY.test(err) && !ERR_SHORT_WINDOW.test(err);
+        const secs = daily ? p.errors.daily_quota_cooldown_seconds : retryAfterSeconds(err) ?? p.errors.host_cooldown_seconds;
         this.cool(i.failedModel, i.nowMs, secs);
         rules.push(`E429: ${host} refused (${daily ? "daily quota" : "rate limit"}); host cools down ${secs}s`);
       } else if (ERR_TOO_BIG.test(err)) {

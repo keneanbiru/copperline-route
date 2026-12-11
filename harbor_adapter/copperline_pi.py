@@ -30,7 +30,7 @@ PI_VERSION = "1.9.1"
 REMOTE_HOME = "/opt/copperline-route"
 REPO = Path(__file__).resolve().parent.parent
 # Only the plugin and the files around it go into the container (never node_modules or runs).
-UPLOAD = ["plugin/src", "plugin/package.json", "policy", "prices"]
+UPLOAD = ["plugin/src", "plugin/package.json", "policy", "prices", "harness"]
 # Optional settings passed through from the host environment when set.
 PASS_THROUGH = ["COPPERLINE_ENGINE", "COPPERLINE_ROUTING", "COPPERLINE_RUN_ID"]
 # Optional offline install. Harbor's own install downloads nvm, Node and Pi's npm packages in every
@@ -44,7 +44,7 @@ REMOTE_PI = "/opt/copperline-pi/node_modules"
 
 
 def plugin_enabled() -> bool:
-    """COPPERLINE_PLUGIN=0 runs plain Pi (configurations A and B) with the same install and version."""
+    """COPPERLINE_PLUGIN=0: configurations A and B, Pi pinned to one model with only harness/wait-on-limit.ts."""
     return os.environ.get("COPPERLINE_PLUGIN", "1") != "0"
 
 
@@ -83,9 +83,9 @@ class CopperlinePi(Pi):
 
     def build_cli_flags(self) -> str:
         flags = super().build_cli_flags()
-        if not plugin_enabled():
-            return flags
-        ext = f"--extension {shlex.quote(REMOTE_HOME + '/plugin/src/index.ts')}"
+        # Best: the router plugin. A and B: only the wait-on-limit helper (keeps the model pinned).
+        entry = "/plugin/src/index.ts" if plugin_enabled() else "/harness/wait-on-limit.ts"
+        ext = f"--extension {shlex.quote(REMOTE_HOME + entry)}"
         return f"{flags} {ext}".strip()
 
     async def _upload_plugin(self, environment: Any) -> None:
@@ -105,13 +105,12 @@ class CopperlinePi(Pi):
         await self.exec_as_agent(environment, command=f"mkdir -p {shlex.quote(self._trace_dir())}")
 
     async def run(self, instruction: str, environment: Any, context: Any) -> None:
-        if plugin_enabled():
-            await self._upload_plugin(environment)
+        await self._upload_plugin(environment)
         await super().run(instruction, environment, context)
 
     async def exec_as_agent(self, environment: Any, command: str, env: dict[str, str] | None = None, cwd: str | None = None, timeout_sec: int | None = None) -> Any:
         # Add the plugin's settings to the Pi command only (Harbor's run() builds it with `pi --print`).
-        if "pi --print" in command and plugin_enabled():
+        if "pi --print" in command:
             env = dict(env or {})
             env.setdefault("COPPERLINE_HOME", REMOTE_HOME)
             env.setdefault("COPPERLINE_TRACE_DIR", self._trace_dir())

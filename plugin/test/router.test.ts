@@ -316,3 +316,16 @@ test("SENSITIVE: a file path inside a shell command counts; a search word does n
   const search = r.route(input({ messages: [...task, ...call("bash", { command: "grep -rn token ." })], state: s, previousModel: CHEAP }));
   assert.equal(search.model, CHEAP);
 });
+
+test("Google's per-minute limit worded as 'quota exceeded' rests Gemini for the stated delay, not 6 hours, and is not capped", () => {
+  const r = new Router(policy, prices);
+  const err = 'You exceeded your current quota, please check your plan and billing details. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. Please retry in 31.576371801s.';
+  for (let k = 0; k < 6; k++) {
+    const d = r.shouldReroute(err, STRONG, 1_000 + k * 100_000, () => true);
+    assert.equal(d.reroute, true);
+    assert.equal(d.cooldownSeconds, 34);
+  }
+  // a real daily quota is still treated as lasting
+  const daily = r.shouldReroute("Quota exceeded for metric: requests per day", STRONG, 10_000_000, () => true);
+  assert.equal(daily.cooldownSeconds, policy.errors.daily_quota_cooldown_seconds);
+});

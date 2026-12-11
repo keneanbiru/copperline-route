@@ -14,7 +14,7 @@ import { Trace } from "./trace.ts";
 import { runChild, writeSpec, type SubtaskSpec } from "./subtask.ts";
 import type { Msg } from "./signals.ts";
 
-export const PLUGIN_VERSION = "1.0.0";
+export const PLUGIN_VERSION = "1.0.1";
 
 type ModelRef = { provider: string; id: string };
 const keyOf = (m: ModelRef) => `${m.provider}/${m.id}`;
