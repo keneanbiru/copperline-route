@@ -1,5 +1,5 @@
 // Router core: engine advice -> policy rules -> priced decision. No Pi import, so it is unit-tested directly.
-import { CacheTracker, stayVsSwitch, type PriceTable, type SwitchEstimate } from "./estimator.ts";
+import { CacheTracker, stayVsSwitch, usageCost, type PriceTable, type SwitchEstimate } from "./estimator.ts";
 import { extractFeatures, type Features, type Msg } from "./signals.ts";
 import { rulesEngine } from "./engines/rules.ts";
 import { scoreEngine, type ScoreConfig } from "./engines/score.ts";
@@ -17,12 +17,15 @@ export interface Policy {
   pinned_model_when_off: string;
   rungs: Rung[];
   start_rung: string;
+  start: { mode: "cheap-first" | "plan-strong"; plan_rung: string; max_plan_calls: number };
   step_up: StepUp;
   step_down: StepDown & { only_if_switch_pays_back_within_calls: number };
   score_engine: ScoreConfig;
   no_switch: { min_calls_between_switches: number };
   floors: { context_tokens_above: number; context_floor_rung: string; after_failed_cheap_retry: string };
-  budget: { max_strong_calls_per_task: number; max_calls_per_task: number };
+  budget: { max_strong_calls_per_task: number; max_calls_per_task: number; cost_ceiling_usd_per_task: number };
+  latency: { target_median_call_seconds: number; slow_call_seconds: number };
+  sensitive_paths: { patterns: string[]; window_tool_calls: number; min_rung: string };
   errors: { host_cooldown_seconds: number; daily_quota_cooldown_seconds: number; max_reroutes_per_host: number };
   subtasks: { explore: string; verify: string; implement: string; max_subtasks_per_task: number; child_timeout_seconds: number };
   estimate: { expected_output_tokens: number; chars_per_token: number; horizon_calls: number; growth_tokens_per_call: number; tool_definition_tokens_each: number };
@@ -38,6 +41,7 @@ export interface RouterState {
   switches: number;
   lastModel: string | null;
   lastRetryHost: string | null;
+  planning?: boolean; // plan-strong mode: still in the planning phase
 }
 
 // Error classes, read from the provider's error text (Pi passes it in request.failed.message.errorMessage).
@@ -63,7 +67,10 @@ export function validatePolicy(p: Policy, prices: PriceTable): string[] {
     if (!r.models?.length) e.push(`rung ${r.name} lists no models`);
     for (const m of r.models ?? []) if (!prices[m]) e.push(`rung ${r.name}: model ${m} has no price in prices.json`);
   }
-  for (const [what, v] of [["start_rung", p.start_rung], ["floors.context_floor_rung", p.floors?.context_floor_rung], ["floors.after_failed_cheap_retry", p.floors?.after_failed_cheap_retry], ["subtasks.explore", p.subtasks?.explore], ["subtasks.verify", p.subtasks?.verify], ["subtasks.implement", p.subtasks?.implement]] as const)
+  if (p.start && !["cheap-first", "plan-strong"].includes(p.start.mode)) e.push(`start.mode ${p.start.mode} is not cheap-first or plan-strong`);
+  if (p.sensitive_paths && !Array.isArray(p.sensitive_paths.patterns)) e.push("sensitive_paths.patterns must be a list");
+  if (p.budget && typeof p.budget.cost_ceiling_usd_per_task !== "number") e.push("budget.cost_ceiling_usd_per_task must be a number (0 = no ceiling)");
+  for (const [what, v] of [["sensitive_paths.min_rung", p.sensitive_paths?.min_rung ?? p.start_rung], ["start_rung", p.start_rung], ["start.plan_rung", p.start?.plan_rung ?? p.start_rung], ["floors.context_floor_rung", p.floors?.context_floor_rung], ["floors.after_failed_cheap_retry", p.floors?.after_failed_cheap_retry], ["subtasks.explore", p.subtasks?.explore], ["subtasks.verify", p.subtasks?.verify], ["subtasks.implement", p.subtasks?.implement]] as const)
     if (!names.has(v as string)) e.push(`${what} names unknown rung ${String(v)}`);
   if (!prices[p.pinned_model_when_off]) e.push(`pinned_model_when_off ${p.pinned_model_when_off} has no price`);
   if (!["rules", "score"].includes(p.engine)) e.push(`engine ${p.engine} is not rules or score`);
@@ -111,6 +118,22 @@ export class Router {
     this.prices = prices;
     this.tracker = new CacheTracker();
     this.engine = makeEngine(engineName ?? policy.engine, policy);
+    const sp = policy.sensitive_paths;
+    this.sensitive = sp?.patterns?.length ? new RegExp(sp.patterns.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "i") : null;
+  }
+
+  readonly sensitive: RegExp | null;
+
+  /** Files in a list that match a sensitive-path pattern. */
+  sensitiveIn(files: readonly string[]): string[] {
+    return this.sensitive ? files.filter((f) => this.sensitive!.test(f)) : [];
+  }
+
+  /** Another host on the same rung as `model` that can take a call now (used by the slow-call rule). */
+  sameRungAlternative(model: string, nowMs: number, available: (m: string) => boolean): string | null {
+    const rung = this.policy.rungs.find((r) => r.models.includes(model));
+    if (!rung) return null;
+    return rung.models.find((m) => this.hostOf(m) !== this.hostOf(model) && available(m) && (this.cooldownUntil.get(this.hostOf(m)) ?? 0) <= nowMs) ?? null;
   }
 
   setEngine(name: string): void {
@@ -124,7 +147,8 @@ export class Router {
   }
 
   initialState(): RouterState {
-    return { rung: this.rungIndex(this.policy.start_rung), cleanCallsOnRung: 0, callsSinceSwitch: 0, routedCalls: 0, strongCalls: 0, switches: 0, lastModel: null, lastRetryHost: null };
+    const plan = this.policy.start?.mode === "plan-strong";
+    return { planning: plan, rung: this.rungIndex(plan ? this.policy.start.plan_rung : this.policy.start_rung), cleanCallsOnRung: 0, callsSinceSwitch: 0, routedCalls: 0, strongCalls: 0, switches: 0, lastModel: null, lastRetryHost: null };
   }
 
   hostOf(model: string): string {
@@ -209,7 +233,11 @@ export class Router {
 
   route(i: RouteInput): Decision {
     const p = this.policy;
-    const features = extractFeatures(i.messages, p.estimate.chars_per_token, i.overheadTokens ?? 0);
+    const features = extractFeatures(i.messages, p.estimate.chars_per_token, i.overheadTokens ?? 0, {
+      sensitive: this.sensitive,
+      sensitiveWindow: p.sensitive_paths?.window_tool_calls,
+      priceOf: (m, u) => (this.prices[m] ? usageCost(this.prices[m], u).totalUsd : 0),
+    });
     const prompt = features.promptTokensEstimate;
     const s: RouterState = { ...(i.state ?? this.initialState()) };
     const rules: string[] = [];
@@ -270,6 +298,19 @@ export class Router {
 
     // user / continuation: engine first, then policy.
     s.lastRetryHost = null;
+    if (s.planning) {
+      const done = features.editsMade > 0 || s.routedCalls >= p.start.max_plan_calls;
+      if (!done) {
+        rules.push(`PLAN: planning on ${p.start.plan_rung} (${s.routedCalls}/${p.start.max_plan_calls} calls, no edit yet)`);
+        rung = this.rungIndex(p.start.plan_rung);
+        const fb = this.fallback(rung, i, prompt, rules, null);
+        return this.finish(i, s, fb.rung, fb.model, p.rungs[fb.rung].thinking, features, null, rules, from, false);
+      }
+      s.planning = false;
+      s.callsSinceSwitch = p.no_switch.min_calls_between_switches; // the hand-over is planned, not a flip-flop
+      s.rung = this.rungIndex(p.start_rung);
+      rules.push(`PLAN: done (${features.editsMade > 0 ? "first successful edit" : "plan call limit"}), handing over to ${p.start_rung}`);
+    }
     const trouble = troubleReasons(features, p.step_up).length > 0;
     s.cleanCallsOnRung = trouble ? 0 : s.cleanCallsOnRung;
     advice = this.engine.advise(features, { rung: s.rung, topRung: p.rungs.length - 1, cleanCallsOnRung: s.cleanCallsOnRung });
@@ -280,17 +321,30 @@ export class Router {
       target = s.rung;
     }
 
+    // Limits that lower the rung come first; floors come last, so nothing can go below a floor.
+    if (this.isStrong(target) && s.strongCalls >= p.budget.max_strong_calls_per_task) {
+      rules.push(`BUDGET: ${s.strongCalls} strong calls used (max ${p.budget.max_strong_calls_per_task}), staying cheap`);
+      target = 0;
+    }
+    const ceiling = p.budget.cost_ceiling_usd_per_task;
+    if (ceiling > 0 && features.taskCostUsd >= ceiling && target > 0) {
+      rules.push(`CEILING: task reference cost $${features.taskCostUsd.toFixed(4)} >= ceiling $${ceiling}, cheapest rung`);
+      target = 0;
+    }
+    if (s.routedCalls >= p.budget.max_calls_per_task) rules.push(`BUDGET: ${s.routedCalls} calls used (max ${p.budget.max_calls_per_task}); logged, not enforced by the router`);
+
     const floor = this.rungIndex(p.floors.context_floor_rung);
     if (prompt > p.floors.context_tokens_above && target < floor) {
       rules.push(`FLOOR: prompt ~${prompt} tokens > ${p.floors.context_tokens_above}, at least ${p.floors.context_floor_rung}`);
       target = floor;
     }
-
-    if (this.isStrong(target) && s.strongCalls >= p.budget.max_strong_calls_per_task) {
-      rules.push(`BUDGET: ${s.strongCalls} strong calls used (max ${p.budget.max_strong_calls_per_task}), staying cheap`);
-      target = 0;
+    if (features.sensitiveFiles.length && p.sensitive_paths) {
+      const min = this.rungIndex(p.sensitive_paths.min_rung);
+      if (target < min) {
+        rules.push(`SENSITIVE: ${features.sensitiveFiles.slice(0, 3).join(", ")} matches a sensitive path, at least ${p.sensitive_paths.min_rung}`);
+        target = min;
+      }
     }
-    if (s.routedCalls >= p.budget.max_calls_per_task) rules.push(`BUDGET: ${s.routedCalls} calls used (max ${p.budget.max_calls_per_task}); logged, not enforced by the router`);
 
     rung = target;
     const prefer = from && p.rungs[rung].models.includes(from) ? from : null;

@@ -187,6 +187,16 @@ export default function copperlineRoute(pi: ExtensionAPI) {
       router.tracker.observe(model, prompt, Date.now());
     }
     pending = null;
+    // Latency: a slow answer rests its host, only if another host on the same rung can take the next call.
+    const slow = policy.latency?.slow_call_seconds;
+    if (!error && slow && durationMs !== null && durationMs > slow * 1000 && !routingOff()) {
+      const available = new Set(ctx.modelRegistry.getAvailable().map((x) => keyOf(x)));
+      const alt = router.sameRungAlternative(model, Date.now(), (k) => available.has(k));
+      if (alt) {
+        router.cool(model, Date.now(), policy.errors.host_cooldown_seconds);
+        trace.write("event", { event: "slow_host_rested", rule: "LATENCY", model, durationMs, slowCallSeconds: slow, nextCallsGoTo: alt, restSeconds: policy.errors.host_cooldown_seconds });
+      }
+    }
     // An error Pi would not retry (bad key, daily quota, 400) on a host we can route around: reroute.
     if (error && !routingOff()) {
       const available = new Set(ctx.modelRegistry.getAvailable().map((x) => keyOf(x)));
@@ -244,7 +254,7 @@ export default function copperlineRoute(pi: ExtensionAPI) {
   });
 
   const writeReceipt = () => {
-    const r = trace.receipt(prices, policy.pinned_model_when_off);
+    const r = trace.receipt(prices, policy.pinned_model_when_off, policy.latency?.target_median_call_seconds ?? null);
     trace.writeReceipt(r);
     trace.write("receipt", r);
     return r;
@@ -312,8 +322,15 @@ export default function copperlineRoute(pi: ExtensionAPI) {
       const rungName = routingOff() ? null : policy.subtasks[spec.kind];
       let model = policy.pinned_model_when_off;
       let thinking = "medium";
+      const rules = [rungName ? `SUBTASK: ${spec.kind} -> ${rungName} rung` : "OFF: routing switched off, pinned model"];
       if (rungName) {
-        const r = router.rungIndex(rungName);
+        let r = router.rungIndex(rungName);
+        const hits = router.sensitiveIn(spec.files ?? []);
+        const min = policy.sensitive_paths ? router.rungIndex(policy.sensitive_paths.min_rung) : 0;
+        if (hits.length && r < min) {
+          r = min;
+          rules.push(`SENSITIVE: ${hits.slice(0, 3).join(", ")} matches a sensitive path, at least ${policy.sensitive_paths.min_rung}`);
+        }
         const picked = router.pick(r, { reason: "user", messages: [], state: undefined, previousModel: null, failedModel: null, failedError: null, nowMs: Date.now(), routingOff: false, available: (m) => available.has(m) }, 4_000, null);
         if (picked) model = picked;
         thinking = policy.rungs[r].thinking;
@@ -329,7 +346,7 @@ export default function copperlineRoute(pi: ExtensionAPI) {
         kind: spec.kind,
         to: model,
         thinking,
-        policyRules: [rungName ? `SUBTASK: ${spec.kind} -> ${rungName} rung` : "OFF: routing switched off, pinned model"],
+        policyRules: rules,
         estimate: { cache: "cold (fresh context: every model starts empty, so choosing a model here costs no cache loss)", specTokens, firstCallUsd: est?.totalUsd ?? null },
         spec: specPath,
       });

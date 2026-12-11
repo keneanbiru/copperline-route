@@ -239,3 +239,80 @@ test("the retry after a reroute avoids the failed host", () => {
   assert.equal(d.model, CHEAP2);
   assert.ok(d.rules[0].startsWith("REROUTE"));
 });
+
+test("plan-strong mode: plans on the strong model, hands over to cheap after the first edit", () => {
+  const pol = JSON.parse(JSON.stringify(policy));
+  pol.start.mode = "plan-strong";
+  assert.deepEqual(validatePolicy(pol, prices), []);
+  const r = new Router(pol, prices);
+  const a = r.route(input({ reason: "user" }));
+  assert.equal(a.model, STRONG);
+  assert.ok(a.rules[0].startsWith("PLAN"));
+  const msgs = [...task, ...call("read", { path: "a.py" }), ...call("edit", { path: "a.py" })];
+  const b = r.route(input({ messages: msgs, state: a.state, previousModel: STRONG }));
+  assert.equal(b.model, CHEAP);
+  assert.equal(b.switched, true);
+  assert.ok(b.rules.some((x) => x.includes("handing over")));
+  assert.equal(b.state.planning, false);
+});
+
+test("SENSITIVE floor: reading an auth file puts the next call on at least the strong rung", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.route(input({ reason: "user" })).state, callsSinceSwitch: 5 };
+  const msgs = [...task, ...call("read", { path: "src/auth/session.py" })];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.model, STRONG);
+  assert.ok(d.rules.some((x) => x.startsWith("SENSITIVE")));
+});
+
+test("SENSITIVE floor holds over the strong-call budget and the cost ceiling, and ignores ordinary paths", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.route(input({ reason: "user" })).state, callsSinceSwitch: 5, strongCalls: 999 };
+  const fails = [...call("bash", { command: "python a.py" }, true), ...call("bash", { command: "cat y" }, true), ...call("bash", { command: "make" }, true)];
+  const sens = r.route(input({ messages: [...task, ...call("edit", { path: "app/payment.py" }), ...fails], state: s, previousModel: CHEAP }));
+  assert.equal(sens.model, STRONG);
+  assert.ok(sens.rules.some((x) => x.startsWith("BUDGET")) && sens.rules.some((x) => x.startsWith("SENSITIVE")));
+  const plain = r.route(input({ messages: [...task, ...call("read", { path: "app/views.py" })], state: { ...s, strongCalls: 0 }, previousModel: CHEAP }));
+  assert.equal(plain.model, CHEAP);
+  assert.ok(!plain.rules.some((x) => x.startsWith("SENSITIVE")));
+});
+
+test("SENSITIVE: an edited sensitive file keeps the floor after the read window has passed", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.route(input({ reason: "user" })).state, callsSinceSwitch: 5 };
+  let msgs = [...task, ...call("edit", { path: "lib/token_store.py" })];
+  for (let k = 0; k < 8; k++) msgs = [...msgs, ...call("read", { path: `lib/other${k}.py` })];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: STRONG }));
+  assert.equal(d.model, STRONG);
+  // a failed edit does not count
+  let m2 = [...task, ...call("edit", { path: "lib/token_store.py" }, true, "no match")];
+  for (let k = 0; k < 8; k++) m2 = [...m2, ...call("read", { path: `lib/other${k}.py` })];
+  assert.equal(r.route(input({ messages: m2, state: s, previousModel: CHEAP })).model, CHEAP);
+});
+
+test("CEILING: past the task's cost ceiling, a step-up is refused and the call stays cheap", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.route(input({ reason: "user" })).state, callsSinceSwitch: 5 };
+  const big = { input: 2_000_000, cacheRead: 0, cacheWrite: 0, output: 0 }; // 2M Gemini input tokens = $0.60
+  const spent: Msg = { role: "assistant", provider: "google", model: "gemini-3.5-flash-lite", usage: big, content: [{ type: "text", text: "..." }] };
+  const msgs = [...task, spent, ...call("bash", { command: "python a.py" }, true), ...call("bash", { command: "cat y" }, true), ...call("bash", { command: "make" }, true)];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.model, CHEAP);
+  assert.ok(d.rules.some((x) => x.startsWith("CEILING")));
+});
+
+test("slow-call rule only rests a host when its rung has another host", () => {
+  const r = new Router(policy, prices);
+  assert.equal(r.sameRungAlternative(CHEAP, 1_000, () => true), CHEAP2);
+  assert.equal(r.sameRungAlternative(STRONG, 1_000, () => true), null);
+  assert.equal(r.sameRungAlternative(CHEAP, 1_000, (m) => m !== CHEAP2), null);
+});
+
+test("SENSITIVE: a file path inside a shell command counts; a search word does not", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.route(input({ reason: "user" })).state, callsSinceSwitch: 5 };
+  const viaShell = r.route(input({ messages: [...task, ...call("bash", { command: "sed -i 's/a/b/' src/auth.py" })], state: s, previousModel: CHEAP }));
+  assert.equal(viaShell.model, STRONG);
+  const search = r.route(input({ messages: [...task, ...call("bash", { command: "grep -rn token ." })], state: s, previousModel: CHEAP }));
+  assert.equal(search.model, CHEAP);
+});

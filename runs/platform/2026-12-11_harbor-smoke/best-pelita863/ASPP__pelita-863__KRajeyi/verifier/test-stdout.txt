@@ -1,0 +1,224 @@
+Updated 1 path from a3c70353
+============================= test session starts ==============================
+collecting ... collected 28 items
+
+[2026-12-11 19:46:23] test/test_team.py::TestStoppingTeam::test_stopping PASSED [  3%]
+[2026-12-11 19:46:23] test/test_team.py::test_track_and_kill_count PASSED [  7%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_kill[0] PASSED  [ 10%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_kill[1] PASSED  [ 14%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_kill[2] PASSED  [ 17%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_kill[3] PASSED  [ 21%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_suicide[0] PASSED [ 25%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_suicide[1] PASSED [ 28%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_suicide[2] PASSED [ 32%]
+[2026-12-11 19:46:23] test/test_team.py::test_eaten_flag_suicide[3] PASSED [ 35%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[0] PASSED [ 39%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[1] PASSED [ 42%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[2] PASSED [ 46%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[3] PASSED [ 50%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[4] PASSED [ 53%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[5] PASSED [ 57%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[6] PASSED [ 60%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[7] PASSED [ 64%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[8] PASSED [ 67%]
+[2026-12-11 19:46:23] test/test_team.py::test_initial_position[9] PASSED [ 71%]
+[2026-12-11 19:46:23] test/test_team.py::test_bot_attributes PASSED      [ 75%]
+[2026-12-11 19:46:23] test/test_team.py::test_bot_graph PASSED           [ 78%]
+[2026-12-11 19:46:23] test/test_team.py::test_bot_graph_is_half_mutable PASSED [ 82%]
+[2026-12-11 19:46:23] test/test_team.py::test_team_names PASSED          [ 85%]
+[2026-12-11 19:46:23] test/test_team.py::test_team_time PASSED           [ 89%]
+[2026-12-11 19:46:23] test/test_team.py::test_bot_str_repr PASSED        [ 92%]
+[2026-12-11 19:46:23] test/test_team.py::test_bot_html_repr PASSED       [ 96%]
+[2026-12-11 19:46:23] test/test_team.py::test_bot_repr PASSED            [100%]
+
+==================================== PASSES ====================================
+________________________ TestStoppingTeam.test_stopping ________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (stopping)'
+ᗧ red team: 'local-team (inner)'
+{}
+{0: 1}
+{0: 1}
+{0: 1, 1: 1}
+Finished after 1 round. 'local-team (stopping)' and 'local-team (inner)' had a draw. (0:0)
+ᗧ blue team: 'local-team (stopping)'
+ᗧ red team: 'local-team (inner)'
+{}
+{0: 1}
+{0: 1}
+{0: 1, 1: 1}
+{0: 1, 1: 1}
+{0: 2, 1: 1}
+{0: 2, 1: 1}
+{0: 2, 1: 2}
+{0: 2, 1: 2}
+{0: 3, 1: 2}
+{0: 3, 1: 2}
+{0: 3, 1: 3}
+Finished after 3 rounds. 'local-team (stopping)' and 'local-team (inner)' had a draw. (0:0)
+__________________________ test_track_and_kill_count ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (trackingBot)'
+ᗧ red team: 'local-team (trackingBot)'
+Finished after 600 rounds. 'local-team (trackingBot)' won over 'local-team (trackingBot)'. (106:85)
+___________________________ test_eaten_flag_kill[0] ____________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+___________________________ test_eaten_flag_kill[1] ____________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+___________________________ test_eaten_flag_kill[2] ____________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+___________________________ test_eaten_flag_kill[3] ____________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+__________________________ test_eaten_flag_suicide[0] __________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+__________________________ test_eaten_flag_suicide[1] __________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+__________________________ test_eaten_flag_suicide[2] __________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+__________________________ test_eaten_flag_suicide[3] __________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' won over 'local-team (move)'. (5:0)
+___________________________ test_initial_position[0] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[1] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[2] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[3] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[4] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[5] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[6] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[7] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[8] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+___________________________ test_initial_position[9] ___________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+Finished after 3 rounds. 'local-team (move)' and 'local-team (move)' had a draw. (0:0)
+_____________________________ test_bot_attributes ______________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+Finished after 1 round. 'local-team (asserting_team)' and 'local-team (asserting_team)' had a draw. (0:0)
+________________________________ test_bot_graph ________________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (rough_bot)'
+ᗧ red team: 'local-team (stopping)'
+Finished after 1 round. 'local-team (rough_bot)' and 'local-team (stopping)' had a draw. (0:0)
+________________________ test_bot_graph_is_half_mutable ________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (blue)'
+ᗧ red team: 'local-team (red)'
+Finished after 2 rounds. 'local-team (blue)' and 'local-team (red)' had a draw. (0:0)
+_______________________________ test_team_names ________________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (team_1)'
+ᗧ red team: 'local-team (team_2)'
+________________________________ test_team_time ________________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (team_1)'
+ᗧ red team: 'local-team (team_2)'
+______________________________ test_bot_str_repr _______________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+Finished after 1 round. 'local-team (asserting_team)' and 'local-team (asserting_team)' had a draw. (0:0)
+______________________________ test_bot_html_repr ______________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+Finished after 1 round. 'local-team (asserting_team)' and 'local-team (asserting_team)' had a draw. (0:0)
+________________________________ test_bot_repr _________________________________
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+Finished after 1 round. 'local-team (asserting_team)' and 'local-team (asserting_team)' had a draw. (0:0)
+=========================== short test summary info ============================
+PASSED test/test_team.py::TestStoppingTeam::test_stopping
+PASSED test/test_team.py::test_track_and_kill_count
+PASSED test/test_team.py::test_eaten_flag_kill[0]
+PASSED test/test_team.py::test_eaten_flag_kill[1]
+PASSED test/test_team.py::test_eaten_flag_kill[2]
+PASSED test/test_team.py::test_eaten_flag_kill[3]
+PASSED test/test_team.py::test_eaten_flag_suicide[0]
+PASSED test/test_team.py::test_eaten_flag_suicide[1]
+PASSED test/test_team.py::test_eaten_flag_suicide[2]
+PASSED test/test_team.py::test_eaten_flag_suicide[3]
+PASSED test/test_team.py::test_initial_position[0]
+PASSED test/test_team.py::test_initial_position[1]
+PASSED test/test_team.py::test_initial_position[2]
+PASSED test/test_team.py::test_initial_position[3]
+PASSED test/test_team.py::test_initial_position[4]
+PASSED test/test_team.py::test_initial_position[5]
+PASSED test/test_team.py::test_initial_position[6]
+PASSED test/test_team.py::test_initial_position[7]
+PASSED test/test_team.py::test_initial_position[8]
+PASSED test/test_team.py::test_initial_position[9]
+PASSED test/test_team.py::test_bot_attributes
+PASSED test/test_team.py::test_bot_graph
+PASSED test/test_team.py::test_bot_graph_is_half_mutable
+PASSED test/test_team.py::test_team_names
+PASSED test/test_team.py::test_team_time
+PASSED test/test_team.py::test_bot_str_repr
+PASSED test/test_team.py::test_bot_html_repr
+PASSED test/test_team.py::test_bot_repr
+============================== 28 passed in 1.22s ==============================
+Updated 1 path from a3c70353
+SWE-rebench results:
+PASSED

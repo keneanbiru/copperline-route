@@ -50,7 +50,7 @@ export class Trace {
   }
 
   /** Receipt: model mix, reference cost split, cache hit rate, and the cost if pinned to A's model. */
-  receipt(prices: PriceTable, pinnedModel: string) {
+  receipt(prices: PriceTable, pinnedModel: string, latencyTargetSeconds: number | null = null) {
     const byModel: Record<string, { calls: number; input: number; cacheRead: number; cacheWrite: number; output: number; costUsd: number }> = {};
     let cached = 0, uncached = 0, out = 0, readTok = 0, promptTok = 0, pinnedUsd = 0;
     const lat: number[] = [];
@@ -91,6 +91,8 @@ export class Trace {
       actualSpendUsd: 0,
       cacheHitRate: promptTok ? readTok / promptTok : null,
       medianCallLatencyMs: median,
+      latencyTargetMedianSeconds: latencyTargetSeconds,
+      latencyTargetMet: latencyTargetSeconds === null || median === null ? null : median <= latencyTargetSeconds * 1000,
       pinnedModel,
       estimatedCostIfPinnedUsd: pinnedUsd,
       pinnedNote: "same reported tokens priced at the pinned model; a pinned run would take a different path",
@@ -110,7 +112,7 @@ export class Trace {
       ...Object.entries(r.modelMix).map(([m, v]) => `| ${m} | ${v.calls} | ${v.input} | ${v.cacheRead} | ${v.cacheWrite} | ${v.output} | ${usd(v.costUsd)} |`),
       "",
       `Reference cost: ${usd(r.referenceCostUsd.total)} (cached input ${usd(r.referenceCostUsd.cachedInput)}, uncached input ${usd(r.referenceCostUsd.uncachedInput)}, output ${usd(r.referenceCostUsd.output)}). Actual spend: $0 (free tiers).`,
-      `Cache hit rate: ${r.cacheHitRate === null ? "n/a" : (100 * r.cacheHitRate).toFixed(1) + "%"}. Median call latency: ${r.medianCallLatencyMs ?? "n/a"} ms.`,
+      `Cache hit rate: ${r.cacheHitRate === null ? "n/a" : (100 * r.cacheHitRate).toFixed(1) + "%"}. Median call latency: ${r.medianCallLatencyMs ?? "n/a"} ms (target ${r.latencyTargetMedianSeconds ?? "none"} s: ${r.latencyTargetMet === null ? "n/a" : r.latencyTargetMet ? "met" : "missed"}).`,
       `Estimated cost if pinned to ${r.pinnedModel}: ${usd(r.estimatedCostIfPinnedUsd)} (${r.pinnedNote}).`,
       "",
     ];

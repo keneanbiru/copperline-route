@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "about": "Routing policy for copperline-route. The engine gives advice; these rules are applied after it and always win. POLICY.md explains every rule in plain words.",
   "engine": "rules",
   "engines_available": [
@@ -32,6 +32,12 @@
     }
   ],
   "start_rung": "cheap",
+  "start": {
+    "why": "How a task begins. cheap-first: start on start_rung and step up on trouble. plan-strong: the strong rung reads and plans the task, and hands over to start_rung after its first successful edit or after max_plan_calls (one switch, like Pi's jev-router example).",
+    "mode": "cheap-first",
+    "plan_rung": "strong",
+    "max_plan_calls": 8
+  },
   "step_up": {
     "why": "Move one rung up when the run shows it is struggling. Any one signal is enough.",
     "consecutive_failed_tools": 3,
@@ -71,7 +77,9 @@
   "budget": {
     "why": "Hard limits per task, so one task cannot use up a free daily quota.",
     "max_strong_calls_per_task": 60,
-    "max_calls_per_task": 120
+    "max_calls_per_task": 120,
+    "cost_ceiling_usd_per_task": 0.4,
+    "why_ceiling": "Reference cost (list prices in prices.json) of the task's own calls so far. At or above it, new calls go to the cheapest rung, unless a floor applies. Sub-tasks are not counted (their usage is not in the conversation)."
   },
   "errors": {
     "why": "What to do when a provider refuses a request (tutors' Free API keys menu guardrails).",
@@ -99,5 +107,29 @@
     "horizon_calls": 5,
     "growth_tokens_per_call": 2000,
     "tool_definition_tokens_each": 400
+  },
+  "latency": {
+    "why": "target_median_call_seconds is the goal reported in the receipt (met or not). A call slower than slow_call_seconds rests its host for errors.host_cooldown_seconds, but only if another host on the same rung can take the next call; it never moves a task to another rung.",
+    "target_median_call_seconds": 30,
+    "slow_call_seconds": 120
+  },
+  "sensitive_paths": {
+    "why": "Code where a wrong change is costly. While a file whose path matches was read, edited or written in the last window_tool_calls tool calls, or after any successful edit to one, every call runs on at least min_rung. A sub-task whose files list matches also runs on at least min_rung. Matching uses the real file paths in tool calls, never a label.",
+    "patterns": [
+      "auth",
+      "login",
+      "passw",
+      "secret",
+      "token",
+      "credential",
+      "crypt",
+      "secur",
+      "permission",
+      "payment",
+      "billing",
+      "migration"
+    ],
+    "window_tool_calls": 6,
+    "min_rung": "strong"
   }
 }

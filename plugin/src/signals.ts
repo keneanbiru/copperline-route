@@ -11,6 +11,8 @@ export interface Features {
   promptTokensEstimate: number; // size of the prompt about to be sent
   lastPromptTokens: number; // prompt size the provider reported on the last response (0 if none)
   editsMade: number;
+  sensitiveFiles: string[]; // sensitive paths read/edited in the recent window, or edited at any time
+  taskCostUsd: number; // reference cost of this task's own calls so far
 }
 
 // Minimal structural types so this file needs no Pi import (it is unit-tested on its own).
@@ -22,7 +24,15 @@ export type Msg = {
   toolName?: string;
   isError?: boolean;
   usage?: { input: number; cacheRead: number; cacheWrite: number; output: number };
+  provider?: string;
+  model?: string;
 };
+
+export interface FeatureOptions {
+  sensitive?: RegExp | null;
+  sensitiveWindow?: number;
+  priceOf?: (model: string, u: { input: number; cacheRead: number; cacheWrite: number; output: number }) => number;
+}
 
 const TEST_CMD = /\b(pytest|py\.test|tox|nox|unittest|python -m pytest|npm (run )?test|go test|cargo test|make test)\b/;
 const TEST_FAIL = /(\b[1-9]\d* (failed|errors?)\b|^FAILED |\bFAILURES\b|\bERROR(S)?\b.*collect|Traceback \(most recent call last\))/m;
@@ -48,7 +58,7 @@ function chars(m: Msg): number {
   return n;
 }
 
-export function extractFeatures(messages: readonly Msg[], charsPerToken: number, overheadTokens = 0): Features {
+export function extractFeatures(messages: readonly Msg[], charsPerToken: number, overheadTokens = 0, opt: FeatureOptions = {}): Features {
   // The task starts at the first user message (Harbor sends one instruction).
   const firstUser = messages.findIndex((m) => m.role === "user");
   const conv = firstUser >= 0 ? messages.slice(firstUser) : messages.slice();
@@ -101,6 +111,29 @@ export function extractFeatures(messages: readonly Msg[], charsPerToken: number,
   }
   const maxSameFileEdits = perFile.size ? Math.max(...perFile.values()) : 0;
 
+  // Sensitive paths: real file paths from read/edit/write calls (never a label).
+  const sensitive = new Set<string>();
+  if (opt.sensitive) {
+    const win = [...calls.values()].slice(-(opt.sensitiveWindow ?? 6));
+    const pathOf = (c: { args: Record<string, unknown> }) => String(c.args.path ?? c.args.file_path ?? "");
+    // File paths inside shell commands too (sed -i, cat > f, python f.py): words with a / or a file extension.
+    const pathsInCommand = (cmd: string) => cmd.split(/[\s'"<>|;&=()]+/).filter((w) => /[\/]|\.[a-z0-9]{1,5}$/i.test(w));
+    for (const c of win) {
+      const f = pathOf(c);
+      if (f && opt.sensitive.test(f)) sensitive.add(f);
+      if (c.name === "bash") for (const w of pathsInCommand(String(c.args.command ?? ""))) if (opt.sensitive.test(w)) sensitive.add(w);
+    }
+    const okIds = new Set(results.filter((r) => !r.isError).map((r) => r.toolCallId));
+    for (const [id, c] of calls) {
+      const f = pathOf(c);
+      if (EDIT_TOOLS.has(c.name) && f && opt.sensitive.test(f) && okIds.has(id)) sensitive.add(f);
+    }
+  }
+
+  let taskCostUsd = 0;
+  if (opt.priceOf)
+    for (const m of conv) if (m.role === "assistant" && m.usage && m.provider && m.model) taskCostUsd += opt.priceOf(`${m.provider}/${m.model}`, m.usage);
+
   let callsThisTask = 0;
   let callsWithoutEdit = 0;
   let editsMade = 0;
@@ -146,5 +179,7 @@ export function extractFeatures(messages: readonly Msg[], charsPerToken: number,
     promptTokensEstimate,
     lastPromptTokens,
     editsMade,
+    sensitiveFiles: [...sensitive],
+    taskCostUsd,
   };
 }

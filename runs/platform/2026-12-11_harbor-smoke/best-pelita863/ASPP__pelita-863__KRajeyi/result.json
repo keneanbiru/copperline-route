@@ -1,0 +1,144 @@
+{
+    "schema_version": 1,
+    "id": "d6b761c4-f9a4-40b1-9057-de7cc65631d5",
+    "task_name": "swe-rebench/ASPP__pelita-863",
+    "trial_name": "ASPP__pelita-863__KRajeyi",
+    "trial_uri": "file:///home/kenean/copperline-final/work/jobs/smoke-best-pelita863/ASPP__pelita-863__KRajeyi",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "ASPP__pelita-863",
+        "ref": "latest"
+    },
+    "source": null,
+    "task_checksum": "70b341275a870c50bb9fe359cc6abda2d55cf494db23f0c2b01324c61bd2a136",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/ASPP__pelita-863",
+            "ref": "latest",
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "ASPP__pelita-863__KRajeyi",
+        "trials_dir": "/home/kenean/copperline-final/work/jobs/smoke-best-pelita863",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harbor_adapter.copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "copperline/auto",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "max_turns": 60
+            },
+            "env": {
+                "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+                "NVIDIA_API_KEY": "${NVIDIA_API_KEY}",
+                "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "4dbbaf1f-8df9-4438-84b6-b7f826589737",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.9.1",
+        "model_info": {
+            "name": "copperline/auto",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 375471,
+        "n_cache_tokens": 278629,
+        "n_output_tokens": 5313,
+        "cost_usd": 0.03420405,
+        "model_usage": {
+            "copperline/auto": {
+                "n_input_tokens": 375471,
+                "n_cache_tokens": 278629,
+                "n_output_tokens": 5313,
+                "cost_usd": null
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T19:42:05.628269Z",
+    "finished_at": "2026-12-11T19:46:35.671987Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T19:42:05.657609Z",
+        "finished_at": "2026-12-11T19:42:08.569811Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T19:42:08.569891Z",
+        "finished_at": "2026-12-11T19:42:19.434329Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T19:42:19.434835Z",
+        "finished_at": "2026-12-11T19:46:20.769520Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T19:46:21.354536Z",
+        "finished_at": "2026-12-11T19:46:24.265762Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

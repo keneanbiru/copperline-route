@@ -1,0 +1,37 @@
+{
+  "fail_to_pass": {
+    "test/test_team.py::test_bot_repr": "FAILED"
+  },
+  "pass_to_pass": {
+    "test/test_team.py::TestStoppingTeam::test_stopping": "PASSED",
+    "test/test_team.py::test_track_and_kill_count": "PASSED",
+    "test/test_team.py::test_eaten_flag_kill[0]": "PASSED",
+    "test/test_team.py::test_eaten_flag_kill[1]": "PASSED",
+    "test/test_team.py::test_eaten_flag_kill[2]": "PASSED",
+    "test/test_team.py::test_eaten_flag_kill[3]": "PASSED",
+    "test/test_team.py::test_eaten_flag_suicide[0]": "PASSED",
+    "test/test_team.py::test_eaten_flag_suicide[1]": "PASSED",
+    "test/test_team.py::test_eaten_flag_suicide[2]": "PASSED",
+    "test/test_team.py::test_eaten_flag_suicide[3]": "PASSED",
+    "test/test_team.py::test_initial_position[0]": "PASSED",
+    "test/test_team.py::test_initial_position[1]": "PASSED",
+    "test/test_team.py::test_initial_position[2]": "PASSED",
+    "test/test_team.py::test_initial_position[3]": "PASSED",
+    "test/test_team.py::test_initial_position[4]": "PASSED",
+    "test/test_team.py::test_initial_position[5]": "PASSED",
+    "test/test_team.py::test_initial_position[6]": "PASSED",
+    "test/test_team.py::test_initial_position[7]": "PASSED",
+    "test/test_team.py::test_initial_position[8]": "PASSED",
+    "test/test_team.py::test_initial_position[9]": "PASSED",
+    "test/test_team.py::test_bot_attributes": "PASSED",
+    "test/test_team.py::test_bot_graph": "PASSED",
+    "test/test_team.py::test_bot_graph_is_half_mutable": "PASSED",
+    "test/test_team.py::test_team_names": "PASSED",
+    "test/test_team.py::test_team_time": "PASSED",
+    "test/test_team.py::test_bot_str_repr": "PASSED",
+    "test/test_team.py::test_bot_html_repr": "PASSED"
+  },
+  "fail_to_pass_ok": false,
+  "pass_to_pass_ok": true,
+  "resolved": false
+}
