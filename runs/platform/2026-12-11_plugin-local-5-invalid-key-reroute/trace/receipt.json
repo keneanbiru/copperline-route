@@ -1,0 +1,38 @@
+{
+  "calls": 7,
+  "decisions": 7,
+  "switches": 1,
+  "subtasks": 0,
+  "compactions": 0,
+  "errors": 1,
+  "modelMix": {
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "calls": 1,
+      "input": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "output": 0,
+      "costUsd": 0
+    },
+    "openrouter/nvidia/nemotron-3.5-lightning:free": {
+      "calls": 6,
+      "input": 6288,
+      "cacheRead": 10560,
+      "cacheWrite": 0,
+      "output": 1081,
+      "costUsd": 0.0003181
+    }
+  },
+  "referenceCostUsd": {
+    "cachedInput": 0.0000528,
+    "uncachedInput": 0.0001572,
+    "output": 0.0001081,
+    "total": 0.0003181
+  },
+  "actualSpendUsd": 0,
+  "cacheHitRate": 0.6267806267806267,
+  "medianCallLatencyMs": 1792,
+  "pinnedModel": "google/gemini-3.5-flash-lite",
+  "estimatedCostIfPinnedUsd": 0.004905700000000001,
+  "pinnedNote": "same reported tokens priced at the pinned model; a pinned run would take a different path"
+}

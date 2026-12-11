@@ -1,0 +1,10 @@
+{
+  "name": "copperline-route",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pi extension that routes each LLM call and sub-task to a model and thinking level, prices every switch, and records every decision.",
+  "main": "src/index.ts",
+  "scripts": { "test": "node --test test/*.test.ts" },
+  "peerDependencies": { "@earendil-works/pi-coding-agent": "1.9.1" }
+}

@@ -1,0 +1,103 @@
+{
+  "version": "1.0.0-demo-stepup",
+  "about": "TEST ONLY: thresholds lowered so a tiny task triggers a step-up and a step-down. Not used for any reported run.",
+  "engine": "rules",
+  "engines_available": [
+    "rules",
+    "score"
+  ],
+  "pinned_model_when_off": "google/gemini-3.5-flash-lite",
+  "rungs": [
+    {
+      "name": "cheap",
+      "models": [
+        "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "thinking": "medium"
+    },
+    {
+      "name": "strong",
+      "models": [
+        "google/gemini-3.5-flash-lite"
+      ],
+      "thinking": "medium"
+    },
+    {
+      "name": "strong-high",
+      "models": [
+        "google/gemini-3.5-flash-lite"
+      ],
+      "thinking": "high"
+    }
+  ],
+  "start_rung": "cheap",
+  "step_up": {
+    "why": "Move one rung up when the run shows it is struggling. Any one signal is enough.",
+    "consecutive_failed_tools": 3,
+    "failing_test_runs": 2,
+    "same_file_edits": 4,
+    "calls_without_edit": 2
+  },
+  "step_down": {
+    "why": "Move one rung down after the strong model has made progress, and only when switching is cheap.",
+    "after_calls_on_rung_without_trouble": 2,
+    "or_after_passing_test_run": true,
+    "only_if_switch_pays_back_within_calls": 5
+  },
+  "score_engine": {
+    "why": "Weights for the score engine (a second engine with no LLM).",
+    "weights": {
+      "failed_tools": 0.5,
+      "failing_tests": 0.5,
+      "same_file_edits": 0.4,
+      "calls_without_edit": 0.4,
+      "passing_test": 0.6,
+      "clean_calls": 0.5
+    },
+    "up_at": 0.5,
+    "down_at": -0.45
+  },
+  "no_switch": {
+    "why": "Avoid flip-flopping, which wastes the prompt cache.",
+    "min_calls_between_switches": 1
+  },
+  "floors": {
+    "why": "Some work always gets the strong model, whatever the engine says.",
+    "context_tokens_above": 200000,
+    "context_floor_rung": "strong",
+    "after_failed_cheap_retry": "strong"
+  },
+  "budget": {
+    "why": "Hard limits per task, so one task cannot use up a free daily quota.",
+    "max_strong_calls_per_task": 60,
+    "max_calls_per_task": 120
+  },
+  "errors": {
+    "why": "What to do when a provider refuses a request (tutors' Free API keys menu guardrails).",
+    "on_429": "next host of the same rung, else another rung; the host cools down (per-minute limit: host_cooldown_seconds; daily quota: daily_quota_cooldown_seconds)",
+    "on_413_or_context_overflow": "the pool model with the largest context window",
+    "on_503_or_other_error": "retry the same host once, then the next host or rung",
+    "never_fail": "if every host is cooling down, use any pool model with a key; routing itself never stops the run",
+    "host_cooldown_seconds": 60,
+    "daily_quota_cooldown_seconds": 21600,
+    "max_reroutes_per_host": 3,
+    "errors_pi_does_not_retry": "bad key (401/403), daily quota, 400: the host cools down and Pi is asked to retry on another host (at most max_reroutes_per_host times per host)"
+  },
+  "subtasks": {
+    "why": "Level 2 routing: a sub-task runs in a fresh context from a written spec, so it starts with a cold cache and switching costs nothing extra.",
+    "explore": "cheap",
+    "verify": "cheap",
+    "implement": "strong",
+    "max_subtasks_per_task": 6,
+    "child_timeout_seconds": 600
+  },
+  "estimate": {
+    "why": "How the switch-cost check guesses the next call. Before the first response the prompt size is estimated from the system prompt, the tool definitions and the messages; after it, from the size the provider reported.",
+    "expected_output_tokens": 600,
+    "chars_per_token": 4,
+    "horizon_calls": 5,
+    "growth_tokens_per_call": 2000,
+    "tool_definition_tokens_each": 400
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "version": "1.0.0",
+  "checked": "2026-12-11",
+  "unit": "USD per 1,000,000 tokens",
+  "note": "Reference (list) prices. Actual spend is $0: every route below is a free tier. Each value names its source. Values marked 'assumed' are not published by the provider; see KNOWN_GAPS.md.",
+  "models": {
+    "google/gemini-3.5-flash-lite": {
+      "tier": "strong",
+      "host": "google",
+      "actual_cost": "free tier (Google AI Studio project copperline), $0",
+      "input": 0.30,
+      "output": 2.50,
+      "cache_read": 0.03,
+      "cache_write": 0.30,
+      "cache_write_source": "assumed: Google lists no cache-write charge for implicit caching on this model, so a write is priced as ordinary input",
+      "cache_ttl_seconds": 300,
+      "cache_ttl_source": "assumed: not stated for implicit caching",
+      "min_cacheable_tokens": 1024,
+      "min_cacheable_source": "assumed: not stated for this model",
+      "context_window": 1048576,
+      "source": "aistudio.google.com/docs/pricing (Standard, paid tier) checked 2026-12-11; matches Pi 1.9.1 catalog (pi-ai providers/data/google.json). Free tier: input and output free, context caching 'Not available'."
+    },
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "tier": "cheap",
+      "host": "nvidia",
+      "actual_cost": "free (build.nvidia.com key), $0",
+      "input": 0.025,
+      "output": 0.10,
+      "cache_read": 0.005,
+      "cache_write": 0.025,
+      "cache_write_source": "assumed: priced as ordinary input",
+      "cache_ttl_seconds": 300,
+      "cache_ttl_source": "assumed: not stated",
+      "min_cacheable_tokens": 1024,
+      "min_cacheable_source": "assumed: not stated",
+      "context_window": 262144,
+      "source": "NVIDIA publishes no price for its free endpoint; reference is OpenRouter's list price for the same model (nvidia/nemotron-3.5-lightning) from openrouter.ai/api/v1/models, checked 2026-12-11; matches Pi 1.9.1 catalog openrouter.json."
+    },
+    "openrouter/nvidia/nemotron-3.5-lightning:free": {
+      "tier": "cheap",
+      "host": "openrouter",
+      "actual_cost": "OpenRouter :free endpoint, $0 (key is_free_tier=true, 50 free requests/day)",
+      "input": 0.025,
+      "output": 0.10,
+      "cache_read": 0.005,
+      "cache_write": 0.025,
+      "cache_write_source": "assumed: priced as ordinary input",
+      "cache_ttl_seconds": 300,
+      "cache_ttl_source": "assumed: not stated",
+      "min_cacheable_tokens": 1024,
+      "min_cacheable_source": "assumed: not stated",
+      "context_window": 1000000,
+      "source": "OpenRouter list price of the paid variant nvidia/nemotron-3.5-lightning, openrouter.ai/api/v1/models, checked 2026-12-11."
+    }
+  }
+}

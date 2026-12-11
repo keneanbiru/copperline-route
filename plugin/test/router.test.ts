@@ -1,0 +1,241 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Router, validatePolicy, type Policy, type RouteInput } from "../src/router.ts";
+import type { Msg } from "../src/signals.ts";
+
+const root = new URL("../../", import.meta.url);
+const policy = JSON.parse(readFileSync(new URL("policy/policy.json", root), "utf8")) as Policy;
+const prices = JSON.parse(readFileSync(new URL("prices/prices.json", root), "utf8")).models;
+const CHEAP = "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b";
+const CHEAP2 = "openrouter/nvidia/nemotron-3.5-lightning:free";
+const STRONG = "google/gemini-3.5-flash-lite";
+
+let n = 0;
+const usage = { input: 1000, cacheRead: 0, cacheWrite: 0, output: 50 };
+function call(name: string, args: Record<string, unknown>, isError = false, out = ""): Msg[] {
+  const id = `c${n++}`;
+  return [
+    { role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }], usage },
+    { role: "toolResult", toolCallId: id, toolName: name, isError, content: [{ type: "text", text: out }] },
+  ];
+}
+const task: Msg[] = [{ role: "system", content: "You are Pi." }, { role: "user", content: "Fix the bug." }];
+
+function input(over: Partial<RouteInput>): RouteInput {
+  return { reason: "continuation", messages: task, state: undefined, previousModel: null, failedModel: null, failedError: null, nowMs: 1_000, routingOff: false, available: () => true, ...over };
+}
+
+test("starts on the cheap rung, first host", () => {
+  const d = new Router(policy, prices).route(input({ reason: "user" }));
+  assert.equal(d.model, CHEAP);
+  assert.equal(d.rung, "cheap");
+  assert.equal(d.switched, false);
+});
+
+test("three failed tool calls in a row step up to the strong model, with the switch priced", () => {
+  const r = new Router(policy, prices);
+  let s = r.route(input({ reason: "user" })).state;
+  s = { ...s, callsSinceSwitch: 5 };
+  const msgs = [...task, ...call("bash", { command: "python a.py" }, true), ...call("bash", { command: "cat y" }, true), ...call("bash", { command: "make" }, true)];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.model, STRONG);
+  assert.equal(d.switched, true);
+  assert.equal(d.engine?.move, 1);
+  assert.ok(d.estimate && d.estimate.switchNextUsd > 0);
+  assert.equal(d.state.switches, 1);
+});
+
+test("failing test runs are a step-up signal", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.initialState(), callsSinceSwitch: 5, routedCalls: 5 };
+  const msgs = [...task, ...call("bash", { command: "python -m pytest tests" }, true, "2 failed, 3 passed"), ...call("read", { path: "a.py" }), ...call("bash", { command: "pytest -x" }, true, "1 failed")];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.features.failingTestRuns, 2);
+  assert.equal(d.rung, "strong");
+});
+
+test("no flip-flop: a step is held until 3 calls since the last switch", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.initialState(), callsSinceSwitch: 1, routedCalls: 4 };
+  const msgs = [...task, ...call("bash", {}, true), ...call("bash", {}, true), ...call("bash", {}, true)];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.model, CHEAP);
+  assert.ok(d.rules.some((x) => x.startsWith("HOLD")));
+});
+
+test("step down after a passing test run", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.initialState(), rung: 1, callsSinceSwitch: 4, routedCalls: 10 };
+  const msgs = [...task, ...call("edit", { path: "a.py" }), ...call("bash", { command: "pytest" }, false, "12 passed in 0.3s")];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: STRONG }));
+  assert.equal(d.engine?.move, -1);
+  assert.equal(d.model, CHEAP);
+});
+
+test("429 on NVIDIA moves to the OpenRouter host of the same model, and NVIDIA cools down", () => {
+  const r = new Router(policy, prices);
+  const d = r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "429 Too Many Requests", previousModel: CHEAP }));
+  assert.equal(d.model, CHEAP2);
+  const next = r.route(input({ state: d.state, previousModel: CHEAP2 }));
+  assert.equal(next.model, CHEAP2, "NVIDIA is still cooling down");
+});
+
+test("429 on every cheap host steps up to the strong model", () => {
+  const r = new Router(policy, prices);
+  r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "429" }));
+  const d = r.route(input({ reason: "retry", failedModel: CHEAP2, failedError: "rate limit exceeded" }));
+  assert.equal(d.model, STRONG);
+  assert.ok(d.rules.some((x) => x.startsWith("FALLBACK")));
+});
+
+test("503 retries the same host once, then moves on", () => {
+  const r = new Router(policy, prices);
+  const a = r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "503 Service Unavailable" }));
+  assert.equal(a.model, CHEAP);
+  const b = r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "503 Service Unavailable", state: a.state }));
+  assert.equal(b.model, CHEAP2);
+});
+
+test("413 / context overflow goes to the largest context window", () => {
+  const d = new Router(policy, prices).route(input({ reason: "retry", failedModel: CHEAP, failedError: "413 Request Entity Too Large" }));
+  assert.equal(d.model, STRONG);
+});
+
+test("a long prompt has a floor at the strong rung", () => {
+  const big: Msg[] = [{ role: "system", content: "x".repeat(4 * 210_000) }, { role: "user", content: "go" }];
+  const d = new Router(policy, prices).route(input({ reason: "user", messages: big }));
+  assert.equal(d.rung, "strong");
+  assert.ok(d.rules.some((x) => x.startsWith("FLOOR")));
+});
+
+test("routing off pins the strong model", () => {
+  const d = new Router(policy, prices).route(input({ routingOff: true }));
+  assert.equal(d.model, policy.pinned_model_when_off);
+  assert.ok(d.rules[0].startsWith("OFF"));
+});
+
+test("compaction summaries (direct) go to the cheap model and do not change state", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.initialState(), rung: 1, routedCalls: 7 };
+  const d = r.route(input({ reason: "direct", state: s, previousModel: STRONG }));
+  assert.equal(d.model, CHEAP);
+  assert.equal(d.state.rung, 1);
+  assert.equal(d.state.routedCalls, 7);
+});
+
+test("strong-call budget keeps the task on the cheap rung", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.initialState(), strongCalls: policy.budget.max_strong_calls_per_task, callsSinceSwitch: 9, routedCalls: 90 };
+  const msgs = [...task, ...call("bash", {}, true), ...call("bash", {}, true), ...call("bash", {}, true)];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.model, CHEAP);
+  assert.ok(d.rules.some((x) => x.startsWith("BUDGET")));
+});
+
+test("a missing key falls back to another usable model", () => {
+  const d = new Router(policy, prices).route(input({ reason: "user", available: (m) => m !== CHEAP }));
+  assert.equal(d.model, CHEAP2);
+});
+
+test("the score engine is swappable and reads the same signals", () => {
+  const r = new Router(policy, prices, "score");
+  const s = { ...r.initialState(), callsSinceSwitch: 5, routedCalls: 5 };
+  const msgs = [...task, ...call("bash", {}, true), ...call("bash", {}, true), ...call("bash", { command: "pytest" }, true, "3 failed")];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.engine?.engine, "score");
+  assert.ok((d.engine?.score ?? 0) >= policy.score_engine.up_at);
+  assert.equal(d.rung, "strong");
+});
+
+test("never fails to route: Gemini rate-limited while both cheap hosts cool down", () => {
+  const r = new Router(policy, prices);
+  r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "429" }));
+  r.route(input({ reason: "retry", failedModel: CHEAP2, failedError: "429" }));
+  const d = r.route(input({ reason: "retry", failedModel: STRONG, failedError: "429 RESOURCE_EXHAUSTED" }));
+  assert.ok([CHEAP, CHEAP2, STRONG].includes(d.model));
+  assert.ok(d.rules.some((x) => x.includes("anyway")));
+});
+
+test("per-minute limits cool a host for 60 s, daily quotas for 6 h", () => {
+  const r = new Router(policy, prices);
+  r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "429 Too Many Requests", nowMs: 0 }));
+  assert.equal(r.route(input({ nowMs: 30_000 })).model, CHEAP2);
+  assert.equal(r.route(input({ nowMs: 61_000 })).model, CHEAP, "NVIDIA is back after 60 s");
+  const r2 = new Router(policy, prices);
+  r2.route(input({ reason: "retry", failedModel: CHEAP2, failedError: "Rate limit exceeded: free-models-per-day", nowMs: 0 }));
+  assert.ok((r2.cooldownUntil.get("openrouter") ?? 0) >= 21_600_000);
+});
+
+test("an unknown error is retried once on the same host, then routed elsewhere", () => {
+  const r = new Router(policy, prices);
+  const a = r.route(input({ reason: "retry", failedModel: STRONG, failedError: "400 INVALID_ARGUMENT something odd" }));
+  assert.equal(a.model, STRONG);
+  const b = r.route(input({ reason: "retry", failedModel: STRONG, failedError: "400 INVALID_ARGUMENT something odd", state: a.state }));
+  assert.notEqual(b.model, STRONG);
+  assert.ok(b.rules.some((x) => x.startsWith("EOTHER") && x.includes("twice")));
+});
+
+test("an error that only mentions the word context is not treated as too large", () => {
+  const d = new Router(policy, prices).route(input({ reason: "retry", failedModel: CHEAP, failedError: "invalid tool call in context of request" }));
+  assert.ok(!d.rules.some((x) => x.startsWith("E413")));
+});
+
+test("searches that find nothing are not failures", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.initialState(), callsSinceSwitch: 5, routedCalls: 5 };
+  const msgs = [...task, ...call("bash", { command: "grep -rn foo src" }, true, ""), ...call("bash", { command: "find . -name x.py" }, true, ""), ...call("bash", { command: "cd repo && rg bar" }, true, "")];
+  const d = r.route(input({ messages: msgs, state: s, previousModel: CHEAP }));
+  assert.equal(d.features.consecutiveFailedTools, 0);
+  assert.equal(d.model, CHEAP);
+});
+
+test("a test run that reports 0 failed counts as passing", () => {
+  const r = new Router(policy, prices);
+  const msgs = [...task, ...call("bash", { command: "npm test" }, false, "Tests: 0 failed, 14 passed")];
+  const d = r.route(input({ messages: msgs, state: { ...r.initialState(), routedCalls: 3, callsSinceSwitch: 3 } }));
+  assert.equal(d.features.failingTestRuns, 0);
+  assert.equal(d.features.lastTestPassed, true);
+});
+
+test("the policy is validated against the price list", () => {
+  assert.deepEqual(validatePolicy(policy, prices), []);
+  const bad = JSON.parse(JSON.stringify(policy));
+  bad.rungs[0].models.push("acme/unknown-model");
+  bad.start_rung = "fastest";
+  const errs = validatePolicy(bad, prices);
+  assert.equal(errs.length, 2);
+});
+
+test("the demo policy used for the platform test is valid too", () => {
+  const demo = JSON.parse(readFileSync(new URL("eval/platform/policy-stepup-demo.json", root), "utf8"));
+  assert.deepEqual(validatePolicy(demo, prices), []);
+});
+
+test("errors Pi will not retry are rerouted when another host can answer, at most 3 times per host", () => {
+  const r = new Router(policy, prices);
+  const all = () => true;
+  assert.equal(r.shouldReroute('403 {"title":"Forbidden","detail":"Authorization failed"}', CHEAP, 0, all).reroute, true);
+  assert.ok((r.cooldownUntil.get("nvidia") ?? 0) >= 21_600_000, "a bad key cools the host for the long period");
+  assert.equal(r.shouldReroute("429 Too Many Requests", STRONG, 0, all).reroute, false, "Pi retries 429 itself");
+  assert.equal(r.shouldReroute("You exceeded your current quota. Quota exceeded for metric generate_requests_per_day", STRONG, 0, all).reroute, true);
+  assert.equal(r.shouldReroute("context length exceeded: 300000 tokens", CHEAP2, 0, all).reroute, false, "overflow is Pi's compaction job");
+  const r2 = new Router(policy, prices);
+  for (let k = 0; k < 3; k++) r2.cooldownUntil.clear(), assert.equal(r2.shouldReroute("400 INVALID_ARGUMENT", STRONG, 0, all).reroute, true);
+  r2.cooldownUntil.clear();
+  assert.equal(r2.shouldReroute("400 INVALID_ARGUMENT", STRONG, 0, all).reroute, false, "capped");
+});
+
+test("no reroute when no other host is available", () => {
+  const r = new Router(policy, prices);
+  const d = r.shouldReroute("403 Forbidden", STRONG, 0, (m) => m === STRONG);
+  assert.equal(d.reroute, false);
+});
+
+test("the retry after a reroute avoids the failed host", () => {
+  const r = new Router(policy, prices);
+  r.shouldReroute("403 Forbidden", CHEAP, 0, () => true);
+  const d = r.route(input({ reason: "retry", failedModel: CHEAP, failedError: "copperline-route: rerouting, provider temporarily unavailable (original: 403)", nowMs: 10 }));
+  assert.equal(d.model, CHEAP2);
+  assert.ok(d.rules[0].startsWith("REROUTE"));
+});

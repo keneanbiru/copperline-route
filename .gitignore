@@ -2,7 +2,7 @@
 *.env
 .env*
 keys*
-node_modules/
+node_modules
 __pycache__/
 # Raw Harbor job folders are copied into runs/ after a secret scan
 jobs/
