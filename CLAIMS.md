@@ -12,8 +12,8 @@ beyond the five held-out tasks and the platform runs named.
 | 2 | Best's total reference cost was 26% below A's ($0.62 vs $0.85), but its cost per passed task was higher ($0.62 vs $0.42). | high | RESULTS.md; `runs/heldout/results.json` |
 | 3 | Best was 10 times as expensive as B ($0.62 vs $0.06) for the same number of passes. | high | RESULTS.md |
 | 4 | Actual spend was $0 for every run; all reported costs are reference costs at list prices. | high | `prices/prices.json`; free-tier keys; receipts (`actualSpendUsd: 0`) |
-| 5 | The plugin never stepped down by its own rule in the held-out runs; its moves back to the cheap model were all reroutes. | high | `traces/*.jsonl` (`switched` decisions); FAILURES.md item 2 |
-| 6 | Routing did not make Best's tasks slower: median call latency 5.7 s (A 5.2 s, B 6.0 s), median agent time per task 9.3 min (A 11.3, B 8.7). | medium (5 tasks) | RESULTS.md |
+| 5 | The step-down rule never moved a held-out run back to the cheap model: it fired once (pyinfra call 28, high to medium effort), and all 10 moves to the cheap model were reroutes. | high | `traces/*.jsonl` (decisions with `engine.move` −1, and `switched` decisions); FAILURES.md item 2 |
+| 6 | Best's tasks did not take longer than A's: median agent time per task 9.3 min (A 11.3, B 8.7), although its median call was slightly slower, 5.7 s (A 5.2 s, B 6.0 s). Part of A's time was waiting for rate limits. | medium (5 tasks) | RESULTS.md |
 | 7 | A difference of one task between configurations is not evidence that one configuration is better. | high | five tasks, one run each (KNOWN_GAPS.md item 1) |
 
 ## About the plugin
@@ -22,10 +22,10 @@ beyond the five held-out tasks and the platform runs named.
 |---|---|---|---|
 | 8 | Every decision is recorded with the engine's inputs and answer, the policy rule that fired, the stay and switch estimates, and the usage the provider then reported. The task outcome is joined afterwards. | high | `traces/*.jsonl`; `traces/joined/*.jsonl`; `plugin/src/trace.ts` |
 | 9 | The plugin loaded and routed in every Harbor Best run (a `start` record with plugin 1.0.1 and policy 1.1.0). | high | first line of each `traces/*.jsonl` |
-| 10 | The receipt's token totals equal the provider-reported usage in Pi's event stream (scenario B did not happen). | high | `eval/scenarios.py` output in FAILURES.md |
+| 10 | The receipt's token totals equal the provider-reported usage in Pi's event stream (scenario B did not happen). | high | `python3 eval/scenarios.py runs/heldout` |
 | 11 | The plugin's estimates were 37% above the reported cost in total (median +19%, mean absolute error 63%), mainly because it wrongly treated Gemini as non-caching in one run. | high | RESULTS.md, estimates table; `eval/switch-economics.ts`; FAILURES.md items 3 and 4 |
 | 12 | The router recovers from Gemini's per-minute limit without ending the run: 10 refusals in four Best runs were all rerouted, none ended a run. | high | `traces/*.jsonl` `reroute` events |
-| 13 | The two engines are swappable without a policy change, and floors are applied after the engine's answer, so neither an engine nor text in the task can go below a floor. An error retry can (POLICY.md, Order); no Best run had one below the sensitive floor. | high | `plugin/src/router.ts` (`route`), `plugin/test/router.test.ts` |
+| 13 | The two engines are swappable without a policy change, and floors are applied after the engine's answer, so neither an engine nor text in the task can go below a floor. A call can still run below a floor while the strong host is resting (POLICY.md, Order); in the Best runs none of the 6 decisions with a sensitive path did. | high | `plugin/src/router.ts` (`route`), `plugin/test/router.test.ts` |
 | 14 | A change of model takes effect at the next LLM call. | high | `eval/platform/setmodel-timing.ts`, `runs/platform/2026-12-11_setmodel-timing` |
 | 15 | A switch to Gemini after another model needs the thought-signature repair; without it Gemini answered HTTP 400, with it the run continued. No Best run had a 400. | high (seen); low (that Google keeps accepting the value) | `runs/platform/2026-12-11_plugin-local-4-stepup-subtask`; `traces/*.jsonl` `context_repair` events |
 | 16 | A change of thinking effort on Gemini can lose the cache: the call after medium → high reported 0 cached tokens. | medium (seen in one run) | `runs/platform/2026-12-11_harbor-smoke/best-pelita863` |
@@ -33,6 +33,7 @@ beyond the five held-out tasks and the platform runs named.
 | 18 | The sensitive-path floor moves a call to the strong model when a matching file is named. | medium (fired once, on `oauth.json`) | `traces/sigma67__ytmusicapi-909_interface.jsonl` |
 | 21 | With the cache already lost, plugin 1.1.0 prefers to step down (`COLD`). It was not part of the held-out runs and would not have fired in them. | medium (unit tests and one forced run in real Pi) | `plugin/test/router.test.ts`; `runs/platform/2026-12-12_plugin-1.1.0-cold-demo` |
 | 22 | The 1.1.0 caching fix cuts the mean absolute estimate error from 63% to 35% on the recorded calls. | medium (offline replay of the runs that exposed the bug, not new runs) | `eval/switch-economics.ts` |
+| 23 | A real compaction in Pi is treated as a cache reset: the next call was priced as cold, and the provider reported 0 cached tokens for it. | medium (one platform run, and the provider also missed on some calls before the compaction; no held-out run compacted) | `runs/platform/2026-12-12_plugin-1.1.0-compaction` |
 
 ## About the providers (our finding)
 

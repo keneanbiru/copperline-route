@@ -33,6 +33,9 @@ export class CacheTracker {
   noCache: Set<string> = new Set();
   misses: Map<string, number> = new Map();
 
+  /** False from a compaction until the next answer: prompt sizes reported before it describe a history that is gone. */
+  reportedSizeValid = true;
+
   /** Compare an expected cache hit with the reported cache read. Returns true when the model is newly marked non-caching. */
   learn(model: string, expectedCached: number, reportedCacheRead: number, after = 2): boolean {
     if (reportedCacheRead > 0) {
@@ -53,11 +56,13 @@ export class CacheTracker {
   /** After a response: the model now has (about) this prompt in its cache. */
   observe(model: string, promptTokens: number, nowMs: number): void {
     this.notes.set(model, { promptTokens, lastUsedMs: nowMs, epoch: this.epoch });
+    this.reportedSizeValid = true;
   }
 
   /** Compaction, or anything else that rewrites the history: every cache is cold. */
   reset(reason: string, nowMs: number): void {
     this.epoch += 1;
+    this.reportedSizeValid = false;
     this.resets.push({ atMs: nowMs, reason });
   }
 

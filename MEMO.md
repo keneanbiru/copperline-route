@@ -25,7 +25,7 @@ tests), each run once in three ways. Costs are at list prices; our actual spend 
 - **Cost:** one task. Routing passed 1 of 5 where the strong model passed 2, so per passed task it was dearer.
   On the task routing lost, the agent stalled and routing kept paying for the strong model for 43 calls.
 - **Why it saved so little:** it moved up to the strong model when a task showed trouble, as designed, but it
-  never moved back down by its own rule: the trouble signals it reads stayed on for the rest of each task.
+  its step-down rule never brought a task back to the cheap model: "too many calls without an edit" kept blocking it.
   55% of its calls ran on the strong model. This is the one fix we would make before a second test.
 - **Speed:** no visible cost. Median call time 5.7 s with routing, 5.2 s strong, 6.0 s cheap.
 - Five tasks with one run each is a small test: a one-task difference can be chance. The direction is still

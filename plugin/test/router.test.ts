@@ -398,3 +398,14 @@ test("both engines give a confidence between 0 and 1, and more trouble signals r
     assert.ok(two.confidence > one.confidence, engine);
   }
 });
+
+test("after a compaction the prompt size is estimated from the new history, not from usage reported before it", () => {
+  const r = new Router(policy, prices);
+  const s = { ...r.route(input({ reason: "user" })).state, callsSinceSwitch: 5 };
+  const kept: Msg[] = [...task, { role: "assistant", content: [{ type: "text", text: "ok" }], usage: { input: 210_000, cacheRead: 0, cacheWrite: 0, output: 5 } }];
+  assert.ok(r.route(input({ messages: kept, state: s, previousModel: CHEAP })).rules.some((x) => x.startsWith("FLOOR")));
+  r.tracker.reset("compaction", 0);
+  const d = r.route(input({ messages: kept, state: s, previousModel: CHEAP }));
+  assert.ok(d.features.promptTokensEstimate < 10_000);
+  assert.equal(d.model, CHEAP);
+});

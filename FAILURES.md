@@ -1,7 +1,7 @@
 # Failures of the plugin seen in our runs
 
 Every failure of the plugin seen in the five held-out Best runs (plugin 1.0.1, policy 1.1.0), each matched to a
-PREDICTIONS.md scenario where one fits. Checked with [`eval/scenarios.py`](eval/scenarios.py) against
+PREDICTIONS.md scenario where one fits. Checked with `python3 eval/scenarios.py runs/heldout` against
 `runs/heldout/Best/*/*/agent/copperline/decisions.jsonl` and `.../agent/pi.txt`. A task the agent did not
 solve is not by itself a plugin failure; those are in RESULTS.md.
 
@@ -24,22 +24,24 @@ tier reports 0 cached tokens. In the runs it reported cache reads on most calls 
   your current quota … retry in N s".
 - **What the plugin did:** each time it rested Gemini for the seconds Google gave (17 to 59) and sent the
   retry to Nemotron (`reroute` events). No run ended on a refusal. Each refusal still cost a failed request
-  and moved one call to the cheap model.
+  and kept the run on the cheap model until Gemini's rest was over.
 - **Why the prediction missed:** we expected refusals only if two runs shared the key, and counted requests
-  per minute. One run alone was enough: each Gemini call sent 15,000 to 30,000 prompt tokens, so about ten
-  quick calls passed 250,000 tokens in a minute. The estimator prices tokens but the policy has no
+  per minute. One run alone was enough: the median Gemini call sent about 32,000 prompt tokens (the largest 118,000), so
+  about eight quick calls passed 250,000 tokens in a minute. The estimator prices tokens but the policy has no
   token-per-minute budget, so the plugin cannot avoid the limit, only recover from it.
 
-## 2. The plugin never stepped down, and once stuck it stayed on the top rung (no scenario fits)
+## 2. The step-down rule never brought a run back to the cheap model (no scenario fits)
 
-- **What:** in all five Best runs the step-down rule never fired. Every move from Gemini back to Nemotron (10)
-  was a reroute around a per-minute refusal; 9 of the 10 were followed by a step up again. As a result 150 of 271 Best calls
-  (55%) ran on Gemini, and Best's total reference cost ($0.62) was 10 times B's ($0.06).
-- **Why:** step-down needs 6 calls without any trouble signal, or a passing test run. The signals it reads
-  stay on once set: "calls without a successful edit" keeps growing until the next edit, and failing test runs
-  count until a test run passes. On these tasks neither cleared for long, so the calm stretch never came.
+- **What:** the rule fired once in the five Best runs: pyinfra call 28, after a passing test run, from Gemini at high
+  effort to Gemini at medium. Two failing test runs put it back on high at call 31. It never moved a run from Gemini
+  to Nemotron: all 10 such moves were reroutes around a per-minute refusal, and 9 of the 10 were followed by a move up
+  again. As a result 150 of 271 Best calls (55%) ran on Gemini, and Best's total reference cost ($0.62) was 10 times
+  B's ($0.06).
+- **Why:** step-down needs a moment with no trouble signal, then a passing test run or 6 calm calls. "Calls without a
+  successful edit" keeps growing until the next edit, and it blocks the other condition too: in pyinfra the last test
+  run had passed, but calls 22 to 27 stayed on the top rung because of 21 to 26 calls without an edit. And each
+  step goes down only one rung, so from high effort it takes two.
   The rule was written without tuning (KNOWN_GAPS.md, item 2).
-
 ### The worst case: copier-2646
 
 - **What:** copier-2646. After 12 cheap calls the plugin stepped up to Gemini ("12 calls without a successful

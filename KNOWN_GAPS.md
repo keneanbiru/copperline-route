@@ -15,7 +15,8 @@ Every gap we know of, with what it affects.
    The policy (1.1.0) did not change. All five Best runs used plugin 1.0.1.
    **After the runs, and after seeing their results,** we released plugin 1.1.0 and policy 1.2.0: the `COLD` rule, a
    fix so that a model marked non-caching is unmarked when it reports a cache read, an engine confidence in the
-   records, and `/route why` in plain sentences (it printed the raw record before). The held-out runs were not
+   records, a fresh prompt-size estimate after a compaction, and `/route why` in plain sentences (it printed the raw
+   record before). The held-out runs were not
    repeated, so **RESULTS.md describes 1.0.1, not the code at the final commit**. `COLD` would not have changed
    them: no run had a compaction, and the longest pause between calls was 72 seconds against a 300-second lifetime.
    Version 1.1.0 was run on small local tasks and once through Harbor, on pelita-863 (not a held-out task). **That
@@ -67,18 +68,26 @@ Every gap we know of, with what it affects.
 19. **The receipt's "cost if pinned" prices the same tokens at the strong model.** A pinned run would take a
     different path, so the measured A runs are the real comparison, not that estimate.
 20. **No LLM engine.** Both engines are our own and use no LLM. Jev or another hosted decision model was not tried.
-21. **An error retry can run below a floor.** If the strong host refuses a call, the retry goes to any model that can
-    answer. No call in the Best runs ran below the sensitive floor this way, but nothing prevents it.
+21. **A call can run below a floor while the strong host is resting.** After a refusal, calls go to any model that can
+    answer until the rest is over, even if a sensitive path is in play. In the Best runs none of the 6 decisions with
+    a sensitive path ran on the cheap model, but nothing prevents it. Compaction summaries ignore floors too.
 22. **The task outcome is not in the plugin's own records.** The plugin cannot know it: Harbor runs the tests after Pi
     has ended. `eval/join-traces.py` adds it, with the reported usage, to each decision in `traces/joined/`.
 23. **Engine confidence is missing from the held-out traces.** It was added in plugin 1.1.0. It is a fixed formula,
     not checked against outcomes, and the policy does not use it.
 24. **The plugin never recovers from being stuck on the top rung.** It has no rule for "the strong model is stuck too"
     (FAILURES.md, item 2).
+25. **The plugin edits outgoing requests to Gemini outside sub-tasks.** It adds one marker field to tool calls made by
+    another model (`context_repair` events); without it Gemini refuses the request. No text is changed, and the same
+    bytes are added each time, so the cached prefix still matches. DESIGN.md (What a switch loses) says why.
+26. **Compaction was tested only in one small scripted Pi session; no held-out run compacted.** Known limits after one: the
+    signals see only the history that is left, so the cost ceiling and an earlier edit to a sensitive file can be
+    forgotten; the first prompt-size estimate is a rough count of characters (14,526 estimated, 26,647 reported in our
+    test); and the usage of the summary request itself is not recorded or added to the receipt.
 
 ## Security
 
-25. **The task container could read our API keys, and one fragment reached a run log.** Harbor passes the keys
+27. **The task container could read our API keys, and one fragment reached a run log.** Harbor passes the keys
     to the task container as environment variables. In A on hermes-webui the task's own tests read
     `OPENROUTER_API_KEY`, and a failing test printed it, shortened by pytest to its first 12 and last 13
     characters. That fragment was in the run's tool output, so it was also sent to Gemini as part of the

@@ -33,12 +33,13 @@ or thinking level.
   $0.62 against A's $0.85 (26% less). Because it passed one task fewer, its cost per passed task was $0.62
   against A's $0.42.
 - **Best did not cost close to B.** 150 of Best's 271 calls (55%) ran on Gemini, which costs 12x more per input
-  token and 25x more per output token. The plugin stepped up 13 times on trouble signals (in the traces: failing
-  test runs 7 times, failed tool calls in a row 3, calls without a successful edit 5; a decision can name more
-  than one) and once for a sensitive path (`SENSITIVE`). **It never stepped down by its own rule in any run**: its 10 moves
-  back to Nemotron were all reroutes around Gemini's per-minute limit, and 9 of the 10 were followed by a
-  step up again (pyinfra stayed on Nemotron after its reroute until the run ended). Once a run had failing tests or a long stretch without an edit, the signal stayed on, so the
-  step-down condition (a calm stretch or a passing test run) was never met (FAILURES.md, item 2).
+  token and 25x more per output token. The plugin moved from Nemotron to Gemini 14 times: 13 on trouble signals (in
+  the traces: failing test runs 7 times, failed tool calls in a row 3, calls without a successful edit 5; a decision
+  can name more than one) and once for a sensitive path (`SENSITIVE`). **Its step-down rule never brought a run back
+  to Nemotron.** The rule fired once, in pyinfra (call 28, after a passing test run), and only lowered Gemini's
+  effort from high to medium; 3 calls later the effort went up again. All 10 moves back to Nemotron were reroutes
+  around Gemini's per-minute limit, and 9 of the 10 were followed by a move up again (FAILURES.md, item 2).
+- **The 38 switches** are those 24 changes of model plus 14 changes of thinking effort on Gemini.
 - **B was by far the cheapest** ($0.06 for all five) and passed the one task (fusesoc) that all three passed.
 - **Refusals.** A received 32 failed replies (31 per-minute 429s, each waited out by the helper, and one 503), Best 12 (ten 429s and two 503s), B none. Each
   failed reply used one of the 60 turns (KNOWN_GAPS.md, item 7).

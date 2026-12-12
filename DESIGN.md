@@ -69,6 +69,8 @@ tokens is above the median of 90 (estimate too high).
 - **The old model's cache**, priced above. A change of thinking effort can lose it too, so it is priced the same way.
 - **The previous model's thinking.** Pi drops another model's thinking blocks, removes its signatures and rewrites
   tool-call ids for the new provider. The new model sees the text, calls and results, not the reasoning behind them.
+- **Example** (copier, call 13, Nemotron to Gemini): staying was estimated at $0.00015 and switching at $0.00573. Gemini
+  reported 14,499 input tokens, 0 cached, $0.00443, and the trace shows 12 repaired tool calls.
 - **A valid history for Gemini.** Gemini rejects tool calls without its own signature (we saw `HTTP 400 … missing a
   thought_signature`). Just before sending, the plugin adds the marker `skip_thought_signature_validator` to those
   calls, the value Pi's own `google-interactions` adapter uses. This is the **only** edit the plugin makes to an
@@ -80,6 +82,8 @@ tokens is above the median of 90 (estimate too high).
 
 Compaction rewrites the history, so no cached prefix matches any more. On `session_compact` the plugin starts a
 new cache epoch: every model is cold, and `COLD` applies. The summary request itself goes to the cheapest model.
+Tested with a real compaction: the next call was priced as cold, and the provider reported 0 cached tokens
+(`runs/platform/2026-12-12_plugin-1.1.0-compaction`). No held-out run compacted.
 
 ## Errors
 

@@ -246,6 +246,7 @@ export class Router {
     const features = extractFeatures(i.messages, p.estimate.chars_per_token, i.overheadTokens ?? 0, {
       sensitive: this.sensitive,
       sensitiveWindow: p.sensitive_paths?.window_tool_calls,
+      ignoreReportedSize: !this.tracker.reportedSizeValid,
       priceOf: (m, u) => (this.prices[m] ? usageCost(this.prices[m], u).totalUsd : 0),
     });
     const prompt = features.promptTokensEstimate;

@@ -31,6 +31,7 @@ export type Msg = {
 export interface FeatureOptions {
   sensitive?: RegExp | null;
   sensitiveWindow?: number;
+  ignoreReportedSize?: boolean; // after a compaction: estimate the prompt from its text, not from old usage
   priceOf?: (model: string, u: { input: number; cacheRead: number; cacheWrite: number; output: number }) => number;
 }
 
@@ -150,7 +151,7 @@ export function extractFeatures(messages: readonly Msg[], charsPerToken: number,
   // Prompt size: last reported prompt plus whatever was added after it, or a character estimate.
   let lastPromptTokens = 0;
   let lastIdx = -1;
-  for (let k = messages.length - 1; k >= 0; k--) {
+  for (let k = opt.ignoreReportedSize ? -1 : messages.length - 1; k >= 0; k--) {
     const u = messages[k].usage;
     if (messages[k].role === "assistant" && u && u.input + u.cacheRead + u.cacheWrite > 0) {
       lastPromptTokens = u.input + u.cacheRead + u.cacheWrite;
