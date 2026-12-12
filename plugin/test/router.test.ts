@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Router, validatePolicy, type Policy, type RouteInput } from "../src/router.ts";
+import { cacheKey } from "../src/estimator.ts";
 import type { Msg } from "../src/signals.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -333,7 +334,7 @@ test("Google's per-minute limit worded as 'quota exceeded' rests Gemini for the 
 // Strong rung, calm, 3 calls after the last switch (normally it takes 6 calm calls to step down).
 function calmStrong(r: Router, over: object = {}) {
   const s0 = r.route(input({ reason: "user" })).state;
-  r.tracker.observe(STRONG, 30_000, 0);
+  r.tracker.observe(cacheKey(STRONG, "medium"), 30_000, 0);
   return { ...s0, rung: 1, cleanCallsOnRung: 3, callsSinceSwitch: 4, lastModel: STRONG, ...over };
 }
 const calm = () => [...task, ...call("edit", { path: "a.py" }), ...call("read", { path: "b.py" })];
@@ -408,4 +409,15 @@ test("after a compaction the prompt size is estimated from the new history, not 
   const d = r.route(input({ messages: kept, state: s, previousModel: CHEAP }));
   assert.ok(d.features.promptTokensEstimate < 10_000);
   assert.equal(d.model, CHEAP);
+});
+
+test("each thinking effort has its own cache: a first move to high is priced cold, a return to medium warm", () => {
+  const r = new Router(policy, prices);
+  r.tracker.observe(cacheKey(STRONG, "medium"), 30_000, 0);
+  const up = r.estimate(STRONG, "medium", STRONG, "high", 31_000, 1_000);
+  assert.equal(up.fromCache, "warm");
+  assert.equal(up.toCache, "cold");
+  assert.ok(up.switchNextUsd > up.stayNextUsd! * 2);
+  r.tracker.observe(cacheKey(STRONG, "high"), 31_000, 2_000);
+  assert.equal(r.estimate(STRONG, "high", STRONG, "medium", 32_000, 3_000).toCache, "warm");
 });

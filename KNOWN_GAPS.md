@@ -13,17 +13,19 @@ Every gap we know of, with what it affects.
    Best run (commit 4c1c35b, plugin 1.0.0 to 1.0.1): the router treated Google's per-minute limit as a daily
    quota (6-hour rest instead of the 31 seconds Google asked for), and the helper below was added for A and B.
    The policy (1.1.0) did not change. All five Best runs used plugin 1.0.1.
-   **After the runs, and after seeing their results,** we released plugin 1.1.0 and policy 1.2.0: the `COLD` rule, a
+   **After the runs, and after seeing their results,** we released plugins 1.1.0 and 1.1.1 and policy 1.2.0: the `COLD` rule, a
    fix so that a model marked non-caching is unmarked when it reports a cache read, an engine confidence in the
-   records, a fresh prompt-size estimate after a compaction, and `/route why` in plain sentences (it printed the raw
+   records, a fresh prompt-size estimate after a compaction, one cache note per
+   thinking effort (1.1.1), and `/route why` in plain sentences (it printed the raw
    record before). The held-out runs were not
    repeated, so **RESULTS.md describes 1.0.1, not the code at the final commit**. `COLD` would not have changed
    them: no run had a compaction, and the longest pause between calls was 72 seconds against a 300-second lifetime.
-   Version 1.1.0 was run on small local tasks and once through Harbor, on pelita-863 (not a held-out task). **That
+   The estimate fixes could change a choice only through `COST`, which never came up. The new versions were run on
+   small local tasks, each test on the build of that moment (its folder name gives the version), and 1.1.0 once through Harbor, on pelita-863 (not a held-out task). **That
    Harbor run failed the task's tests**; the same task passed once with plugin 1.0.0. `COLD` did not fire in it and
    every move came from rules that 1.0.0 also had, so we read it as run-to-run variation, but one run each cannot
    prove that (`runs/platform/2026-12-12_plugin-1.1.0-harbor-pelita863`, `runs/platform/2026-12-11_harbor-smoke`).
-   To get the code that ran: `git checkout 4c1c35b`. The missing step-down (FAILURES.md, item 2) is not fixed.
+   To get the code that ran: `git checkout 4c1c35b`. The weak step-down rule (FAILURES.md, item 2) is not fixed.
 4. **A and B load a helper, `harness/wait-on-limit.ts`.** Plain Pi 1.9.1 ends the task when Google says
    "quota exceeded", even for a per-minute limit. The first A run on copier-2646 ended that way at call 24
    (kept as evidence, not as a result: `runs/platform/2026-12-11_A-copier-stopped-on-per-minute-limit`).
@@ -84,10 +86,13 @@ Every gap we know of, with what it affects.
     signals see only the history that is left, so the cost ceiling and an earlier edit to a sensitive file can be
     forgotten; the first prompt-size estimate is a rough count of characters (14,526 estimated, 26,647 reported in our
     test); and the usage of the summary request itself is not recorded or added to the receipt.
+27. **One cache per effort is our measurement, not Google's documentation.** It rests on one model on the free tier
+    (CLAIMS.md, item 16). The policy does not use it yet: the step from medium to high effort costs about as much as a
+    switch to Gemini from another model, and the ladder still takes it whenever trouble continues.
 
 ## Security
 
-27. **The task container could read our API keys, and one fragment reached a run log.** Harbor passes the keys
+28. **The task container could read our API keys, and one fragment reached a run log.** Harbor passes the keys
     to the task container as environment variables. In A on hermes-webui the task's own tests read
     `OPENROUTER_API_KEY`, and a failing test printed it, shortened by pytest to its first 12 and last 13
     characters. That fragment was in the run's tool output, so it was also sent to Gemini as part of the

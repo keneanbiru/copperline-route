@@ -14,7 +14,7 @@ Results on the held-out tasks: [RESULTS.md](RESULTS.md).
 | Harbor | **0.28.0** |
 | Harbor agent adapter | [`harbor_adapter/copperline_pi.py`](harbor_adapter/copperline_pi.py): `CopperlinePi`, a subclass of Harbor's own `Pi` agent |
 | Node.js in the task containers | 22.24.0 (official linux-x64 build) |
-| Plugin | 1.1.0 (`plugin/src/index.ts`), policy 1.2.0, prices 1.0.0. **The held-out runs used plugin 1.0.1 and policy 1.1.0** (commit `4c1c35b`); see KNOWN_GAPS.md, item 3 |
+| Plugin | 1.1.1 (`plugin/src/index.ts`), policy 1.2.0, prices 1.0.0. **The held-out runs used plugin 1.0.1 and policy 1.1.0** (commit `4c1c35b`); see KNOWN_GAPS.md, item 3 |
 | Dataset | `swe-rebench/swe-rebench-leaderboard` |
 
 ## Models
@@ -76,7 +76,8 @@ the estimate comparison, and [`eval/scenarios.py`](eval/scenarios.py) checks the
 
 `wait-on-limit.ts` does not route. Google answers its per-minute token limit with "You exceeded your current
 quota … retry in 31s", and Pi 1.9.1 treats "quota exceeded" as final, so a pinned run stopped on a
-30-second limit. The helper waits the stated delay and lets Pi retry the same model. Best handles the same
+30-second limit. The helper waits the stated delay and lets Pi retry the same model. (B on copier-2646 ran before
+the helper was added; it had no refusals.) Best handles the same
 error in the router instead. See KNOWN_GAPS.md.
 
 ## Repository map

@@ -51,25 +51,26 @@ tier reports 0 cached tokens. In the runs it reported cache reads on most calls 
   A on the same task passed with 2 edits in 36 calls, so this run's failure is not the plugin alone, but the
   plugin paid top price for a run that was not moving.
 
-## 3. The plugin wrongly decided that Gemini does not cache (no scenario fits)
+## 3. The plugin misjudged Gemini's cache in two ways (no scenario fits)
 
-- **What:** hermes-webui. Gemini reported 0 cached tokens on two calls where the plugin expected a warm cache, so
-  the plugin marked it non-caching (`cache_learned`) and never took it back. The next 18 successful Gemini calls
-  that did report cache reads were still priced as cold.
+- **One note per model, but Gemini has one cache per thinking effort.** After an effort change the plugin expected a
+  warm cache. The first call at a new effort reported 0 cached tokens 5 times out of 5 (`eval/effort-cache.py`).
+- **Gemini marked non-caching for good.** In hermes-webui two misses in a row (call 16, right after an effort
+  change, and call 17, for which we have no explanation) made the plugin mark Gemini as non-caching (`cache_learned`), and it never took that back. The
+  next 18 successful Gemini calls that did report cache reads were still priced as cold.
 - **Effect:** that run's estimates were three times the reported cost ($0.484 against $0.158). This is not
   scenario B: usage was read and reported correctly; the plugin's belief about the provider was wrong.
-- **Fixed after the runs** in 1.1.0: one reported cache read clears the mark.
+- **Fixed after the runs:** 1.1.0 clears the mark at the first reported cache read; 1.1.1 keeps one note per effort.
 
 ## 4. Estimates did not match the reported cost (no scenario fits)
 
 - **What:** over 257 calls in the five Best runs the plugin estimated $0.855 and the reported usage cost $0.624:
   37% too high in total, median +19%, mean absolute error 63%. Switches to Gemini were worst (13 calls, 80% too high).
-- **Why:** mostly item 3. Without hermes-webui the other four runs were 21% too *low*: on Gemini calls that hit the
-  cache, only about 92% of the tokens we expected were cached, and 7 calls expected to hit missed completely. The fixed
-  guess of 600 output tokens (median 90) pushes the other way, by less.
-- **Effect:** none on the choices made: no step-down was ever blocked by `COST`. An offline replay with the fix
-  from item 3 gives −18% in total and a 35% mean absolute error (`node eval/switch-economics.ts`).
-
+- **Why:** mostly item 3. Without hermes-webui the other four runs were 21% too *low*: first calls at a new effort
+  missed the cache, and on calls that hit it only about 92% of the tokens we expected were cached. The fixed guess of
+  600 output tokens (median 90) pushes the other way, by less.
+- **Effect:** none on the choices made: no step-down was ever blocked by `COST`. An offline replay with both fixes
+  gives −9% in total and a 33% mean absolute error (`node eval/switch-economics.ts`).
 ## 5. Near miss on scenario C (did not happen as defined)
 
 - **What:** no file matching a sensitive pattern was changed in any Best run, so scenario C could not happen.

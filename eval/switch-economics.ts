@@ -2,11 +2,11 @@
  * Switch economics, computed with the plugin's own estimator. Prints two things:
  *  1. break-even tables from the list prices in prices/prices.json;
  *  2. estimates against reported usage for the held-out Best runs in traces/, as recorded by plugin 1.0.1, and
- *     replayed offline with the cache-learning fix of plugin 1.1.0 (no new model calls).
+ *     replayed offline with the caching fixes of plugins 1.1.0 and 1.1.1 (no new model calls).
  * Run: node eval/switch-economics.ts
  */
 import { readFileSync, readdirSync } from "node:fs";
-import { CacheTracker, callCost, stayVsSwitch, type PriceTable } from "../plugin/src/estimator.ts";
+import { CacheTracker, cacheKey, callCost, stayVsSwitch, type PriceTable } from "../plugin/src/estimator.ts";
 
 const root = new URL("../", import.meta.url);
 const prices = JSON.parse(readFileSync(new URL("prices/prices.json", root), "utf8")).models as PriceTable;
@@ -56,24 +56,26 @@ function line(name: string, rows: { est: number; act: number }[]) {
 console.log("\n## Estimate against reported usage, held-out Best runs\n");
 console.log("| Calls | n | Estimated | Reported | Total drift | Median drift | Mean absolute error |\n|---|---|---|---|---|---|---|");
 const recorded: { run: string; to: string; sw: boolean; est: number; act: number }[] = [];
-const replay: { est: number; act: number }[] = [], check: { est: number; act: number }[] = [];
+const modes = ["1.0.1", "1.1.0", "1.1.1"] as const;
+const replay: Record<string, { est: number; act: number }[]> = { "1.0.1": [], "1.1.0": [], "1.1.1": [] };
 for (const f of readdirSync(new URL("traces/", root)).filter((x) => x.endsWith(".jsonl")).sort()) {
   const recs = readFileSync(new URL(`traces/${f}`, root), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Rec);
   const dec = new Map(recs.filter((r) => r.kind === "decision").map((r) => [r.id, r]));
-  for (const fixed of [false, true]) {
+  for (const mode of modes) {
     const t = new CacheTracker();
     for (const u of recs.filter((r) => r.kind === "usage" && r.level === "call")) {
       const d = dec.get(u.decision);
       if (!d || u.error || u.estimatedUsd == null || !u.referenceCostUsd?.totalUsd) continue;
       const price = prices[u.model], act = u.referenceCostUsd.totalUsd as number;
+      const key = mode === "1.1.1" ? cacheKey(u.model, d.thinking) : (u.model as string);
       const p = d.signals.promptTokensEstimate as number;
-      const e = callCost(price, p, t.warmTokens(u.model, p, Date.parse(d.ts), price), OUT).totalUsd;
-      (fixed ? replay : check).push({ est: e, act });
-      if (!fixed) recorded.push({ run: f, to: u.model, sw: !!d.switched, est: u.estimatedUsd, act });
-      const now = Date.parse(u.ts), was = t.noCache.has(u.model);
-      t.learn(u.model, t.warmTokens(u.model, u.promptTokens, now, price), u.reported.cacheRead);
-      if (!fixed && was) t.noCache.add(u.model); // plugin 1.0.1 never unlearned
-      t.observe(u.model, u.promptTokens, now);
+      const e = callCost(price, p, t.warmTokens(key, p, Date.parse(d.ts), price), OUT).totalUsd;
+      replay[mode].push({ est: e, act });
+      if (mode === "1.0.1") recorded.push({ run: f, to: u.model, sw: !!d.switched, est: u.estimatedUsd, act });
+      const now = Date.parse(u.ts), was = t.noCache.has(key);
+      t.learn(key, t.warmTokens(key, u.promptTokens, now, price), u.reported.cacheRead);
+      if (mode === "1.0.1" && was) t.noCache.add(key); // plugin 1.0.1 never unlearned
+      t.observe(key, u.promptTokens, now);
     }
   }
 }
@@ -82,5 +84,6 @@ line("switches to the strong model", recorded.filter((r) => r.sw && r.to === STR
 line("switches to the cheap model", recorded.filter((r) => r.sw && r.to !== STRONG));
 line("hermes-webui only", recorded.filter((r) => r.run.startsWith("nesquena")));
 line("the other four runs", recorded.filter((r) => !r.run.startsWith("nesquena")));
-line("replay check: 1.0.1 logic", check);
-line("replay: with the 1.1.0 fix", replay);
+line("replay check: 1.0.1 logic", replay["1.0.1"]);
+line("replay: 1.1.0 (non-caching mark is cleared)", replay["1.1.0"]);
+line("replay: 1.1.1 (and one cache per effort)", replay["1.1.1"]);

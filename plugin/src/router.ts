@@ -1,5 +1,5 @@
 // Router core: engine advice -> policy rules -> priced decision. No Pi import, so it is unit-tested directly.
-import { CacheTracker, stayVsSwitch, usageCost, type PriceTable, type SwitchEstimate } from "./estimator.ts";
+import { cacheKey, CacheTracker, stayVsSwitch, usageCost, type PriceTable, type SwitchEstimate } from "./estimator.ts";
 import { extractFeatures, type Features, type Msg } from "./signals.ts";
 import { rulesEngine } from "./engines/rules.ts";
 import { scoreEngine, type ScoreConfig } from "./engines/score.ts";
@@ -41,6 +41,7 @@ export interface RouterState {
   strongCalls: number;
   switches: number;
   lastModel: string | null;
+  lastThinking?: string; // effort of that call: each effort has its own cache
   lastRetryHost: string | null;
   planning?: boolean; // plan-strong mode: still in the planning phase
 }
@@ -329,7 +330,7 @@ export class Router {
 
     // COLD: the current model's cache is already gone (compaction, or idle past its lifetime), so a switch
     // throws nothing away. Step down sooner than usual, and do not hold a move back to protect a cache.
-    const lost = p.cold_cache?.prefer_switch && from && this.prices[from] ? this.tracker.lostCache(from, i.nowMs, this.prices[from]) : null;
+    const lost = p.cold_cache?.prefer_switch && from && this.prices[from] ? this.tracker.lostCache(cacheKey(from, this.effortNow(s)), i.nowMs, this.prices[from]) : null;
     if (lost && advice.move === 0 && !trouble && s.rung > 0 && s.cleanCallsOnRung >= p.cold_cache!.step_down_after_clean_calls) {
       target = s.rung - 1;
       rules.push(`COLD: cache already lost (${lost}), stepping down after ${s.cleanCallsOnRung} calm calls instead of ${p.step_down.after_calls_on_rung_without_trouble}`);
@@ -373,7 +374,7 @@ export class Router {
 
     // Step down only if it pays back soon (switch-cost check). Step up is for quality and is never blocked by cost.
     if (model && rung < s.rung && from && from !== model) {
-      const est = this.estimate(from, model, prompt, i.nowMs);
+      const est = this.estimate(from, this.effortNow(s), model, p.rungs[rung].thinking, prompt, i.nowMs);
       const limit = p.step_down.only_if_switch_pays_back_within_calls;
       if (est.paysBackWithinCalls === null || est.paysBackWithinCalls > limit) {
         rules.push(`COST: stepping down would not pay back within ${limit} calls (extra on next call $${(est.extraNextCallUsd ?? 0).toFixed(6)}), staying`);
@@ -390,9 +391,14 @@ export class Router {
     return this.finish(i, s, rung, model, p.rungs[rung].thinking, features, advice, rules, from, false);
   }
 
-  estimate(from: string | null, to: string, prompt: number, nowMs: number): SwitchEstimate {
+  /** Thinking effort of the previous call in this session. */
+  effortNow(s: RouterState): string {
+    return s.lastThinking ?? this.policy.rungs[s.rung]?.thinking ?? "medium";
+  }
+
+  estimate(from: string | null, fromEffort: string, to: string, toEffort: string, prompt: number, nowMs: number): SwitchEstimate {
     const e = this.policy.estimate;
-    return stayVsSwitch({ from, to, prefixTokens: prompt, outputTokens: e.expected_output_tokens, growthTokensPerCall: e.growth_tokens_per_call, horizonCalls: e.horizon_calls, nowMs, prices: this.prices, tracker: this.tracker });
+    return stayVsSwitch({ from, to, prefixTokens: prompt, outputTokens: e.expected_output_tokens, growthTokensPerCall: e.growth_tokens_per_call, horizonCalls: e.horizon_calls, nowMs, prices: this.prices, tracker: this.tracker, fromCacheKey: from ? cacheKey(from, fromEffort) : undefined, toCacheKey: cacheKey(to, toEffort) });
   }
 
   finish(i: RouteInput, s: RouterState, rung: number, model: string | null, thinking: string, features: Features, advice: Advice | null, rules: string[], from: string | null, keepRung: boolean): Decision {
@@ -400,7 +406,7 @@ export class Router {
     const switched = from !== null && from !== model;
     const prevThinking = this.policy.rungs[s.rung]?.thinking ?? "?";
     const thinkingChanged = !switched && from !== null && s.rung !== rung && prevThinking !== thinking;
-    const estimate = this.prices[model] ? this.estimate(from, model, features.promptTokensEstimate, i.nowMs) : null;
+    const estimate = this.prices[model] ? this.estimate(from, this.effortNow(s), model, thinking, features.promptTokensEstimate, i.nowMs) : null;
     if (i.reason !== "direct") {
       if (!keepRung || i.reason === "retry") {
         if (rung !== s.rung || switched || thinkingChanged) {
@@ -415,6 +421,7 @@ export class Router {
       s.cleanCallsOnRung += 1;
       if (this.isStrong(rung)) s.strongCalls += 1;
       s.lastModel = model;
+      s.lastThinking = thinking;
     }
     if (thinkingChanged) rules.push(`EFFORT: thinking ${prevThinking} -> ${thinking}; priced like a switch (it can reset the provider cache)`);
     return { model, thinking, rung: this.policy.rungs[rung].name, switched, from, reason: i.reason, engine: advice, rules, features, estimate, state: s };

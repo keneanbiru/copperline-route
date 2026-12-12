@@ -25,6 +25,13 @@ export interface CacheNote {
   epoch: number;
 }
 
+/**
+ * The tracker keeps one note per cache. Gemini keeps a separate cache for each thinking effort (measured in our
+ * traces: eval/effort-cache.py), so a cache is named by model and effort, not by model alone.
+ */
+export const cacheKey = (model: string, effort: string) => `${model}@${effort}`;
+
+/** In the methods below `model` is a cache name: cacheKey(model, effort) in the plugin. */
 export class CacheTracker {
   notes: Map<string, CacheNote> = new Map();
   epoch = 0;
@@ -158,6 +165,8 @@ export interface EstimateInput {
   nowMs: number;
   prices: PriceTable;
   tracker: CacheTracker;
+  fromCacheKey?: string; // cacheKey(from, effort now); default: the model name
+  toCacheKey?: string; // cacheKey(to, effort after)
 }
 
 /** Cost of n calls on one model: the first with whatever is cached now, the rest reading the cache. */
@@ -177,14 +186,16 @@ function seriesCost(price: ModelPrice, firstCached: number, i: EstimateInput, n:
 export function stayVsSwitch(i: EstimateInput): SwitchEstimate {
   const toPrice = i.prices[i.to];
   if (!toPrice) throw new Error(`no price for ${i.to}`);
-  const toWarm = i.tracker.warmTokens(i.to, i.prefixTokens, i.nowMs, toPrice);
+  const toKey = i.toCacheKey ?? i.to;
+  const fromKey = i.fromCacheKey ?? i.from ?? "";
+  const toWarm = i.tracker.warmTokens(toKey, i.prefixTokens, i.nowMs, toPrice);
   const sw = seriesCost(toPrice, toWarm, i, i.horizonCalls);
   let st: number[] | null = null;
   let fromCache: SwitchEstimate["fromCache"] = "none";
   if (i.from && i.prices[i.from]) {
     const fromPrice = i.prices[i.from];
-    const fromWarm = i.tracker.warmTokens(i.from, i.prefixTokens, i.nowMs, fromPrice);
-    fromCache = i.tracker.state(i.from, i.prefixTokens, i.nowMs, fromPrice);
+    const fromWarm = i.tracker.warmTokens(fromKey, i.prefixTokens, i.nowMs, fromPrice);
+    fromCache = i.tracker.state(fromKey, i.prefixTokens, i.nowMs, fromPrice);
     st = seriesCost(fromPrice, fromWarm, i, i.horizonCalls);
   }
   let paysBack: number | null = null;
@@ -208,7 +219,7 @@ export function stayVsSwitch(i: EstimateInput): SwitchEstimate {
     to: i.to,
     prefixTokens: i.prefixTokens,
     fromCache,
-    toCache: i.tracker.state(i.to, i.prefixTokens, i.nowMs, toPrice),
+    toCache: i.tracker.state(toKey, i.prefixTokens, i.nowMs, toPrice),
     stayNextUsd: st ? st[0] : null,
     switchNextUsd: sw[0],
     extraNextCallUsd: st ? sw[0] - st[0] : null,

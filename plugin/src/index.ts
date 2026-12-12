@@ -10,12 +10,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Router, validatePolicy, type Policy, type RouterState } from "./router.ts";
-import { callCost, usageCost, type PriceTable } from "./estimator.ts";
+import { cacheKey, callCost, usageCost, type PriceTable } from "./estimator.ts";
 import { Trace } from "./trace.ts";
 import { runChild, writeSpec, type SubtaskSpec } from "./subtask.ts";
 import type { Msg } from "./signals.ts";
 
-export const PLUGIN_VERSION = "1.1.0";
+export const PLUGIN_VERSION = "1.1.1";
 
 type ModelRef = { provider: string; id: string };
 const keyOf = (m: ModelRef) => `${m.provider}/${m.id}`;
@@ -47,7 +47,7 @@ export default function copperlineRoute(pi: ExtensionAPI) {
   }
 
   let off = process.env.COPPERLINE_ROUTING === "off";
-  let pending: { id: string; model: string; estimateUsd: number | null; level: "call"; startedMs: number } | null = null;
+  let pending: { id: string; model: string; thinking: string; estimateUsd: number | null; level: "call"; startedMs: number } | null = null;
   let lastDecision: Record<string, unknown> | null = null;
   const recent: DecisionView[] = []; // the latest decisions, for /route why
   let callNo = 0; // level-1 calls only (sub-tasks are numbered separately)
@@ -142,7 +142,7 @@ export default function copperlineRoute(pi: ExtensionAPI) {
       lastDecision = { id: decisionId, ...rec };
       recent.push(rec as DecisionView);
       if (recent.length > 3) recent.shift();
-      pending = { id: decisionId, model: d.model, estimateUsd: d.estimate?.switchNextUsd ?? null, level: "call", startedMs: now };
+      pending = { id: decisionId, model: d.model, thinking: d.thinking, estimateUsd: d.estimate?.switchNextUsd ?? null, level: "call", startedMs: now };
       return { model, thinkingLevel: d.thinking as never, state: request.reason === "direct" ? undefined : d.state };
   }
 
@@ -185,13 +185,14 @@ export default function copperlineRoute(pi: ExtensionAPI) {
     trace.addCall({ decisionId: pending?.id ?? null, level: "call", model, usage, durationMs, error });
     if (!error && price) {
       const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
-      const expected = router.tracker.warmTokens(model, prompt, Date.now(), price);
-      const wasNonCaching = router.tracker.noCache.has(model);
-      if (router.tracker.learn(model, expected, usage.cacheRead))
+      const cache = cacheKey(model, pending?.thinking ?? "medium");
+      const expected = router.tracker.warmTokens(cache, prompt, Date.now(), price);
+      const wasNonCaching = router.tracker.noCache.has(cache);
+      if (router.tracker.learn(cache, expected, usage.cacheRead))
         trace.write("event", { event: "cache_learned", model, finding: "reported 0 cached tokens on 2 calls where a warm cache was expected; estimates now treat this model as non-caching" });
-      else if (wasNonCaching && !router.tracker.noCache.has(model))
+      else if (wasNonCaching && !router.tracker.noCache.has(cache))
         trace.write("event", { event: "cache_relearned", model, finding: "reported cached tokens again; estimates treat this model as caching" });
-      router.tracker.observe(model, prompt, Date.now());
+      router.tracker.observe(cache, prompt, Date.now());
     }
     pending = null;
     // Latency: a slow answer rests its host, only if another host on the same rung can take the next call.

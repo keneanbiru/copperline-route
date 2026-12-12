@@ -42,16 +42,16 @@ cheaper). Actual spend is $0: every route is a free tier. Prices name their sour
 | Start | A task starts on the cheap rung (`start.mode: cheap-first`). An alternative, `plan-strong`, lets the strong model plan until its first successful edit, then hands over to the cheap one. |
 | Step up (engine) | Move one rung up if any of these happen: 3 failed commands in a row; 2 failing test runs since the last pass; the same file edited 4 times recently; 12 calls without a successful edit. A search that finds nothing is not a failure. |
 | Step down (engine) | Move one rung down after a test run passes, or after 6 calls on the rung with no warning sign. |
-| `COST` | Moving down only happens if the switch pays for itself within 5 calls. Moving up is for quality and is never blocked by cost. |
+| `COST` | Moving down to another model only happens if the switch pays for itself within 5 calls. Lowering the effort on the same model is not checked. Moving up is for quality and is never blocked by cost. |
 | `HOLD` | No second move within 3 calls of the last one, to avoid flip-flopping (each switch can throw away the provider's cache). |
 | `FLOOR` | A prompt over 200,000 tokens always goes to the strong rung (the cheap model holds 262,144 at most). |
-| `BUDGET` | At most 60 strong calls per task; after that the task stays cheap. |
+| `BUDGET` | At most 60 strong calls per task; after that the task stays cheap (unless a floor applies). |
 | `CEILING` | Once the task's own calls have cost $0.40 at list prices, new calls go to the cheap rung (unless a floor applies). Sub-tasks are not counted toward it. |
 | `SENSITIVE` | Floor. While a file whose path contains auth, login, passw, secret, token, credential, crypt, secur, permission, payment, billing or migration was read, edited, written or named in a shell command in the last 6 tool calls, or after any successful edit to such a file, every call runs on at least the strong rung. A sub-task whose file list matches also runs on at least strong. The match uses the real file paths in the tool calls, never a label someone set. |
 | `LATENCY` | A call slower than 120 seconds rests its host for 60 seconds, but only if another host on the same rung can take the next call. It never moves the task to another rung. |
 | Order | The engine answers first. Then the limits that lower the rung (`BUDGET`, `CEILING`). Then the floors (`FLOOR`, `SENSITIVE`), last, so no engine, limit or text in the task can push a call below a floor. Two exceptions, both about keeping the task running: while the strong host is resting after a refusal, calls go to whatever model can answer (`FALLBACK`), even below a floor; and side requests (`DIRECT`) always go to the cheapest model. |
 | `COLD` | When the current model's cache is already lost (after a compaction, or idle longer than the cache lifetime), a switch throws nothing away. Then the task steps down after 2 calm calls instead of 6, and `HOLD` does not apply. Trouble signals and floors still count. |
-| `EFFORT` | A change of thinking effort is priced and counted like a switch, because it can reset the cache. |
+| `EFFORT` | A change of thinking effort is priced and counted like a switch, because Gemini keeps a separate cache for each effort: the first call at a new effort starts with none. |
 | `PLAN` | Only in `plan-strong` mode: the planning phase (until the first successful edit, at most 8 calls) and the hand-over. |
 | `DIRECT` | Side requests such as compaction summaries go to the cheapest usable model. |
 | `SUBTASK` | A sub-task runs in a fresh, empty context from a written spec: `explore` and `verify` on cheap, `implement` on strong. At most 6 per task. Fresh context means no cache to lose. |

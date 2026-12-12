@@ -81,7 +81,7 @@ Every Best call was priced before it was sent. Computed by `node eval/switch-eco
 | hermes-webui only | 53 | $0.4844 | $0.1580 | +207% | +14% | 167% |
 | The other four runs | 204 | $0.3703 | $0.4658 | -21% | +19% | 36% |
 
-The estimates were too high mainly because of one bug, in hermes-webui (FAILURES.md, item 3).
+The estimates were too high mainly because the plugin misjudged Gemini's cache in hermes-webui (FAILURES.md, item 3).
 
 ## Where each figure comes from
 

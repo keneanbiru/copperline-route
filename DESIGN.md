@@ -25,10 +25,9 @@ only this interface. Switch with `COPPERLINE_ENGINE`, `policy.engine`, or `/rout
 
 ## Routing levels and their context
 
-- **Level 1, between LLM calls.** Pi's `registerVirtualModel` calls `route()` before every request with
-  the full message list, the previous physical model, a reason (user, continuation, retry, direct) and,
-  for retries, the failed message. Router state (rung, counters) is returned to Pi, which stores it on
-  the session branch, so it survives compaction.
+- **Level 1, between LLM calls.** Pi calls `route()` before every request with the full message list, the previous
+  model, a reason (user, continuation, retry, direct) and, for retries, the failed message. Router state (rung,
+  counters) is returned to Pi, which stores it on the session branch, so it survives compaction.
 - **Level 2, sub-tasks.** The `delegate` tool writes a spec to `subtasks/<id>.md` and runs a separate Pi process
   (`--no-session --no-extensions`) on the model the policy picks for its kind. The child sees only the spec, so
   each part replaces something it cannot see: **goal** (what to do), **what the parent knows** (saves
@@ -38,7 +37,7 @@ only this interface. Switch with `COPPERLINE_ENGINE`, `policy.engine`, or `/rout
 
 ## Switch-cost model
 
-Each model has a cache note: the prompt size it last answered, when, and in which epoch. For a prompt of `P`
+Each model **and thinking effort** has a cache note: the prompt size it last answered, when, and in which epoch. For a prompt of `P`
 tokens the cached part is `min(note, P)`, or 0 if the note is older than the cache lifetime, from before a
 compaction, or below the minimum size. A call costs `cached × read + (P − cached) × write + output × out`.
 `stayVsSwitch` (`estimator.ts`) prices both choices before the call, for the next call and the next 5.
@@ -49,6 +48,7 @@ compaction, or below the minimum size. A call costs `cached × read + (P − cac
 |---|---|---|---|
 | strong (warm) to cheap (cold) | $0.00240 | $0.00081 | at the first call |
 | cheap (warm) to strong (cold) | $0.00021 | $0.01050 | never; done for quality |
+| strong, medium to high effort for the first time | $0.00240 | $0.01050 | never; done for quality |
 | strong to cheap and back, strong's cache expired | | | 4 cheap calls (2 at 10,000 tokens, 8 at 100,000) |
 
 Going down pays at once because Nemotron's full input price ($0.025) is below even Gemini's cached price
@@ -57,26 +57,27 @@ already lost** (compaction, or idle past its lifetime), rule `COLD` prefers swit
 calls instead of 6 and lifts `HOLD`. A sub-task starts with no cache, so its model is picked with neither check.
 
 **Estimates against reported usage** (257 calls, five held-out Best runs, plugin 1.0.1): estimated $0.855,
-reported $0.624, so 37% too high in total; median +19%, mean absolute error 63%. The main cause was a bug: after
-two cache misses the plugin marked Gemini as non-caching and never took it back, so 18 later calls that did hit
-the cache were priced as cold. Version 1.1.0 takes it back at the first reported cache read. Replaying the same
-records offline with that fix gives −18% in total and a 35% mean absolute error. Two smaller errors remain: Gemini
-caches about 92% of the prompt we expect, or sometimes none (estimate too low), and the fixed guess of 600 output
-tokens is above the median of 90 (estimate too high).
+reported $0.624, so 37% too high in total; median +19%, mean absolute error 63%. Two bugs caused most of it. The
+plugin kept one cache note per model, but Gemini keeps one cache per effort, so it expected hits after an effort
+change that could not come. And after two misses in a row (the first from an effort change) it marked Gemini as
+non-caching for good, so 18 later hits were priced as cold. Versions 1.1.0 and 1.1.1 fix both. Replaying the same records offline gives −9% in total and a 33%
+mean absolute error. What remains: Gemini caches about 92% of the prompt we expect, or sometimes none (estimate
+too low), and the fixed guess of 600 output tokens is above the median of 90 (estimate too high).
 
 ## What a switch loses
 
-- **The old model's cache**, priced above. A change of thinking effort can lose it too, so it is priced the same way.
+- **The old model's cache**, priced above. **A change of thinking effort loses it too:** in the Best traces the first call at a new
+  effort had 0 cached tokens 5 times out of 5, and a return to an earlier effort never read more than the prompt last
+  sent at that effort, 12 times out of 12 (`eval/effort-cache.py`).
 - **The previous model's thinking.** Pi drops another model's thinking blocks, removes its signatures and rewrites
   tool-call ids for the new provider. The new model sees the text, calls and results, not the reasoning behind them.
 - **Example** (copier, call 13, Nemotron to Gemini): staying was estimated at $0.00015 and switching at $0.00573. Gemini
   reported 14,499 input tokens, 0 cached, $0.00443, and the trace shows 12 repaired tool calls.
-- **A valid history for Gemini.** Gemini rejects tool calls without its own signature (we saw `HTTP 400 … missing a
-  thought_signature`). Just before sending, the plugin adds the marker `skip_thought_signature_validator` to those
-  calls, the value Pi's own `google-interactions` adapter uses. This is the **only** edit the plugin makes to an
-  outgoing request. It adds one metadata field to the copy being sent; no message text, tool call, result or
-  system prompt changes, and the repair does not touch Pi's saved history (`repairGeminiHistory`). The plugin also
-  registers one tool, `delegate`, at start-up; the tool list then stays the same for the whole session.
+- **A valid history for Gemini.** Gemini rejects tool calls without its own signature (`HTTP 400`). Just before
+  sending, the plugin adds the marker `skip_thought_signature_validator` to those calls (`repairGeminiHistory`), as
+  Pi's own `google-interactions` adapter does. This is the **only** edit it makes to an outgoing request: one metadata
+  field on the copy being sent. No message text, tool call, result or system prompt changes, nor Pi's saved history.
+  The plugin also registers one tool, `delegate`, at start-up; the tool list then stays the same.
 
 ## Compaction
 
@@ -87,17 +88,13 @@ Tested with a real compaction: the next call was priced as cold, and the provide
 
 ## Errors
 
-Pi 1.9.1 retries only errors it treats as temporary (429, 5xx, "overloaded"), and never "quota exceeded",
-a bad key (401/403) or a 400. For those, if another host can answer, the plugin rests the failed host,
-rewrites the error text at `message_end` (keeping the original) so Pi retries, and routes the retry
-elsewhere, at most 3 times per host (per-minute limits are not counted). Tested with a deliberately invalid NVIDIA key: the 403 was rerouted
-to OpenRouter and the task passed (`runs/platform/2026-12-11_plugin-local-5-invalid-key-reroute`).
-
+Pi 1.9.1 never retries "quota exceeded", a bad key (401/403) or a 400. If another host can answer, the plugin rests
+the failed host, rewrites the error text at `message_end` (keeping the original) so Pi retries, and routes the retry
+elsewhere, at most 3 times per host (per-minute limits are not counted). Tested with an invalid key
+(`runs/platform/2026-12-11_plugin-local-5-invalid-key-reroute`).
 ## Does a model change apply at the next LLM call?
 
-Yes. Test: [`eval/platform/setmodel-timing.ts`](eval/platform/setmodel-timing.ts) starts Pi on Nemotron,
-calls `pi.setModel(Gemini)` when the first tool result arrives, and logs the model in every outgoing
-request payload and every response. Call 1 was sent to and answered by Nemotron; call 2's request
-payload already named `gemini-3.5-flash-lite` and Gemini answered it
-(`runs/platform/2026-12-11_setmodel-timing/trace/setmodel-timing.jsonl`). The router does not rely on
-`setModel`: `route()` runs before every request, so its choice is the model of that request by construction.
+Yes. [`eval/platform/setmodel-timing.ts`](eval/platform/setmodel-timing.ts) starts Pi on Nemotron, calls
+`pi.setModel(Gemini)` at the first tool result, and logs every request and response. Call 1 was sent to Nemotron;
+call 2's request already named Gemini, and Gemini answered it (`runs/platform/2026-12-11_setmodel-timing`). The router
+itself uses `route()`, which runs before every request, so its choice is always the model of that request.
