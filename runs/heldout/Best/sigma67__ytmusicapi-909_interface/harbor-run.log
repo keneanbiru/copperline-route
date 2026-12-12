@@ -1,0 +1,27 @@
+LiteLLM could not resolve model 'copperline/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'copperline/auto'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:06:59 0:00:00
+adhoc • copperline-pi • copperline/auto
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 6m 59s
+Results written to 
+/home/kenean/copperline-final/work/jobs/heldout/heldout-Best-sigma67__ytmusicapi
+-909_interface/result.json
+Inspect results by running `harbor view 
+/home/kenean/copperline-final/work/jobs/heldout`
+Share results by running `harbor upload 
+/home/kenean/copperline-final/work/jobs/heldout/heldout-Best-sigma67__ytmusicapi
+-909_interface`
+

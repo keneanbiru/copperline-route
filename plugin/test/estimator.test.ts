@@ -72,3 +72,13 @@ test("a model that reports no cache reads is learned as non-caching", () => {
   assert.equal(t.learn("x/expensive", 60_000, 0), true);
   assert.equal(t.warmTokens("x/expensive", 60_000, 10, prices["x/expensive"]), 0);
 });
+
+test("a model learned as non-caching is treated as caching again once the provider reports a cache read", () => {
+  const t = new CacheTracker();
+  t.observe("x/m", 60_000, 0);
+  t.learn("x/m", 60_000, 0);
+  assert.equal(t.learn("x/m", 60_000, 0), true);
+  assert.ok(t.noCache.has("x/m"));
+  t.learn("x/m", 0, 40_000); // nothing was expected any more, but the bill shows a read
+  assert.equal(t.noCache.has("x/m"), false);
+});

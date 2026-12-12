@@ -15,7 +15,7 @@ below appears by name in the decision records (`traces/`), so each choice can be
    what it costs if we switch. That estimate is written down, and the provider's real usage is
    written next to it after the call.
 
-## Limits at a glance (policy version 1.1.0)
+## Limits at a glance (policy version 1.2.0)
 
 | Item | Value |
 |---|---|
@@ -49,7 +49,8 @@ cheaper). Actual spend is $0: every route is a free tier. Prices name their sour
 | `CEILING` | Once the task's own calls have cost $0.40 at list prices, new calls go to the cheap rung (unless a floor applies). Sub-tasks are not counted toward it. |
 | `SENSITIVE` | Floor. While a file whose path contains auth, login, passw, secret, token, credential, crypt, secur, permission, payment, billing or migration was read, edited, written or named in a shell command in the last 6 tool calls, or after any successful edit to such a file, every call runs on at least the strong rung. A sub-task whose file list matches also runs on at least strong. The match uses the real file paths in the tool calls, never a label someone set. |
 | `LATENCY` | A call slower than 120 seconds rests its host for 60 seconds, but only if another host on the same rung can take the next call. It never moves the task to another rung. |
-| Order | The engine answers first. Then the limits that lower the rung (`BUDGET`, `CEILING`). Then the floors (`FLOOR`, `SENSITIVE`), last, so nothing can push a call below a floor. |
+| Order | The engine answers first. Then the limits that lower the rung (`BUDGET`, `CEILING`). Then the floors (`FLOOR`, `SENSITIVE`), last, so no engine, limit or text in the task can push a call below a floor. One exception: if the strong host refuses a call, the retry goes to whatever model can answer (see below), so that one call can run below a floor. |
+| `COLD` | When the current model's cache is already lost (after a compaction, or idle longer than the cache lifetime), a switch throws nothing away. Then the task steps down after 2 calm calls instead of 6, and `HOLD` does not apply. Trouble signals and floors still count. |
 | `EFFORT` | A change of thinking effort is priced and counted like a switch, because it can reset the cache. |
 | `PLAN` | Only in `plan-strong` mode: the planning phase and the hand-over. |
 | `DIRECT` | Side requests such as compaction summaries go to the cheapest usable model. |
@@ -59,11 +60,11 @@ cheaper). Actual spend is $0: every route is a free tier. Prices name their sour
 
 | Rule | What it does |
 |---|---|
-| `E429` | Rate limit: that host rests for 60 seconds (6 hours if the message says the daily quota is used up), and the call goes to the next host or rung. |
+| `E429` | Rate limit: that host rests for as long as the provider says, or 60 seconds if it does not say (6 hours if the message says the daily quota is used up), and the call goes to the next host or rung. |
 | `E413` | Request too large: the call goes to the model with the largest context window. |
-| `E503` / `EOTHER` | Server error or anything unknown: retry the same host once, then move on. |
-| `REROUTE` | Errors Pi itself will not retry (a bad key, a used-up quota, a rejected request) are routed to another host, at most 3 times per host. |
-| `FALLBACK` | Routing never stops the run: if every host is resting, any pool model with a key is used. |
+| `E503` / `EOTHER` | Server error or anything unknown: retry the same host once, then move on, to at least the strong rung if it is usable. |
+| `REROUTE` | Errors Pi itself will not retry (a bad key, a used-up quota, a rejected request) are routed to another host, at most 3 times per host. A per-minute limit does not count toward the 3. |
+| `FALLBACK` | Routing never stops the run: if every host is resting, any pool model with a key is used, even below a floor. |
 
 ## Switching it off
 

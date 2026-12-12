@@ -1,0 +1,40 @@
+{
+  "calls": 46,
+  "decisions": 46,
+  "switches": 4,
+  "subtasks": 0,
+  "compactions": 0,
+  "errors": 1,
+  "modelMix": {
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "calls": 31,
+      "input": 53293,
+      "cacheRead": 413952,
+      "cacheWrite": 0,
+      "output": 7490,
+      "costUsd": 0.0041510850000000005
+    },
+    "google/gemini-3.5-flash-lite": {
+      "calls": 15,
+      "input": 78668,
+      "cacheRead": 208452,
+      "cacheWrite": 0,
+      "output": 2363,
+      "costUsd": 0.03576146
+    }
+  },
+  "referenceCostUsd": {
+    "cachedInput": 0.008323319999999999,
+    "uncachedInput": 0.024932724999999996,
+    "output": 0.0066565,
+    "total": 0.039912545
+  },
+  "actualSpendUsd": 0,
+  "cacheHitRate": 0.8250700920641865,
+  "medianCallLatencyMs": 3049.5,
+  "latencyTargetMedianSeconds": 30,
+  "latencyTargetMet": true,
+  "pinnedModel": "google/gemini-3.5-flash-lite",
+  "estimatedCostIfPinnedUsd": 0.08289292,
+  "pinnedNote": "same reported tokens priced at the pinned model; a pinned run would take a different path"
+}

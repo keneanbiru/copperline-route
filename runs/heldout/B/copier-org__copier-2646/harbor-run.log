@@ -1,0 +1,27 @@
+LiteLLM could not resolve model 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+  1/1 Mean: 0.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:25:10 0:00:00
+adhoc • copperline-pi • nvidia/nvidia/nemotron-3.5-lightning-30b-a3b
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 25m 10s
+Results written to 
+/home/kenean/copperline-final/work/jobs/heldout/heldout-B-copier-org__copier-264
+6/result.json
+Inspect results by running `harbor view 
+/home/kenean/copperline-final/work/jobs/heldout`
+Share results by running `harbor upload 
+/home/kenean/copperline-final/work/jobs/heldout/heldout-B-copier-org__copier-264
+6`
+

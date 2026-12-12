@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "about": "TEST ONLY: thresholds lowered so a tiny task triggers a step-up and a step-down. Not used for any reported run.",
   "engine": "rules",
   "engines_available": [
@@ -67,6 +67,11 @@
   "no_switch": {
     "why": "Avoid flip-flopping, which wastes the prompt cache.",
     "min_calls_between_switches": 1
+  },
+  "cold_cache": {
+    "why": "After a compaction, or an idle gap longer than the cache lifetime, the current model's cache is already lost, so a switch throws nothing away. Then step down sooner, and do not apply min_calls_between_switches. Trouble signals and floors still count.",
+    "prefer_switch": true,
+    "step_down_after_clean_calls": 2
   },
   "floors": {
     "why": "Some work always gets the strong model, whatever the engine says.",

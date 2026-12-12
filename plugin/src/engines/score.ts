@@ -29,7 +29,7 @@ export function scoreEngine(up: StepUp, down: StepDown, cfg: ScoreConfig): Engin
       let move: -1 | 0 | 1 = 0;
       if (score >= cfg.up_at && v.rung < v.topRung) move = 1;
       else if (score <= cfg.down_at && v.rung > 0) move = -1;
-      return { engine: "score", move, why: why.length ? why : ["no signal"], score };
+      return { engine: "score", move, why: why.length ? why : ["no signal"], confidence: move === 0 ? 1 - Math.abs(score) : Math.abs(score), score };
     },
   };
 }

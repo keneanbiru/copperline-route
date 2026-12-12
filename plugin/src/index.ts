@@ -4,6 +4,7 @@
 // Use: pi -e plugin/src/index.ts --provider copperline --model auto
 // Off: /route off, or pi --route-off, or COPPERLINE_ROUTING=off  (pins the strong model)
 import type { ExtensionAPI, ExtensionContext, ModelRouteRequest } from "@earendil-works/pi-coding-agent";
+import { explainDecision, type DecisionView } from "./explain.ts";
 import { Type } from "typebox";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -14,7 +15,7 @@ import { Trace } from "./trace.ts";
 import { runChild, writeSpec, type SubtaskSpec } from "./subtask.ts";
 import type { Msg } from "./signals.ts";
 
-export const PLUGIN_VERSION = "1.0.1";
+export const PLUGIN_VERSION = "1.1.0";
 
 type ModelRef = { provider: string; id: string };
 const keyOf = (m: ModelRef) => `${m.provider}/${m.id}`;
@@ -48,6 +49,7 @@ export default function copperlineRoute(pi: ExtensionAPI) {
   let off = process.env.COPPERLINE_ROUTING === "off";
   let pending: { id: string; model: string; estimateUsd: number | null; level: "call"; startedMs: number } | null = null;
   let lastDecision: Record<string, unknown> | null = null;
+  const recent: DecisionView[] = []; // the latest decisions, for /route why
   let callNo = 0; // level-1 calls only (sub-tasks are numbered separately)
 
   pi.registerFlag("route-off", { type: "boolean", default: false, description: "copperline-route: switch routing off and pin the strong model" });
@@ -138,6 +140,8 @@ export default function copperlineRoute(pi: ExtensionAPI) {
       };
       const decisionId = trace.write("decision", rec);
       lastDecision = { id: decisionId, ...rec };
+      recent.push(rec as DecisionView);
+      if (recent.length > 3) recent.shift();
       pending = { id: decisionId, model: d.model, estimateUsd: d.estimate?.switchNextUsd ?? null, level: "call", startedMs: now };
       return { model, thinkingLevel: d.thinking as never, state: request.reason === "direct" ? undefined : d.state };
   }
@@ -182,8 +186,11 @@ export default function copperlineRoute(pi: ExtensionAPI) {
     if (!error && price) {
       const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
       const expected = router.tracker.warmTokens(model, prompt, Date.now(), price);
+      const wasNonCaching = router.tracker.noCache.has(model);
       if (router.tracker.learn(model, expected, usage.cacheRead))
         trace.write("event", { event: "cache_learned", model, finding: "reported 0 cached tokens on 2 calls where a warm cache was expected; estimates now treat this model as non-caching" });
+      else if (wasNonCaching && !router.tracker.noCache.has(model))
+        trace.write("event", { event: "cache_relearned", model, finding: "reported cached tokens again; estimates treat this model as caching" });
       router.tracker.observe(model, prompt, Date.now());
     }
     pending = null;
@@ -292,9 +299,9 @@ export default function copperlineRoute(pi: ExtensionAPI) {
       }
       if (cmd === "receipt") {
         const r = writeReceipt();
-        return say(ctx, `Calls ${r.calls}, switches ${r.switches}, reference cost $${r.referenceCostUsd.total.toFixed(6)}, if pinned $${r.estimatedCostIfPinnedUsd.toFixed(6)}, cache hit ${r.cacheHitRate === null ? "n/a" : (100 * r.cacheHitRate).toFixed(1) + "%"}. Files: ${trace.dir}/receipt.md`);
+        return say(ctx, `Calls ${r.calls}, switches ${r.switches}, reference cost $${r.referenceCostUsd.total.toFixed(6)}, estimated cost if pinned to ${r.pinnedModel} $${r.estimatedCostIfPinnedUsd.toFixed(6)}, cache hit ${r.cacheHitRate === null ? "n/a" : (100 * r.cacheHitRate).toFixed(1) + "%"}. Files: ${trace.dir}/receipt.md`);
       }
-      if (cmd === "why") return say(ctx, lastDecision ? JSON.stringify(lastDecision, null, 2) : "No decision yet.");
+      if (cmd === "why") return say(ctx, recent.length ? recent.map(explainDecision).join("\n") : "No decision yet.");
       return say(ctx, `copperline-route ${PLUGIN_VERSION}, policy ${policy.version}, engine ${router.engine.name}, routing ${routingOff() ? "OFF" : "ON"}. Decisions ${trace.decisions}, switches ${trace.switches}. Last: ${lastDecision ? `${lastDecision.to} (${(lastDecision.policyRules as string[]).join("; ") || "engine: " + JSON.stringify((lastDecision.engine as { why?: string[] } | null)?.why ?? [])})` : "none"}. Trace: ${trace.file}`);
     },
   });
@@ -323,6 +330,7 @@ export default function copperlineRoute(pi: ExtensionAPI) {
       let model = policy.pinned_model_when_off;
       let thinking = "medium";
       const rules = [rungName ? `SUBTASK: ${spec.kind} -> ${rungName} rung` : "OFF: routing switched off, pinned model"];
+      // A fresh context has no cache on any model, so the kind's cheapest allowed rung is used at once: no HOLD or COST check.
       if (rungName) {
         let r = router.rungIndex(rungName);
         const hits = router.sensitiveIn(spec.files ?? []);

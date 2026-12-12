@@ -1,0 +1,207 @@
+Updated 1 path from a3c70353
+============================= test session starts ==============================
+collecting ... collected 28 items
+
+[2026-12-12 06:28:20] test/test_team.py::TestStoppingTeam::test_stopping FAILED [  3%]
+[2026-12-12 06:28:20] test/test_team.py::test_track_and_kill_count FAILED [  7%]
+[2026-12-12 06:28:20] test/test_team.py::test_eaten_flag_kill[0] FAILED  [ 10%]
+[2026-12-12 06:28:20] test/test_team.py::test_eaten_flag_kill[1] FAILED  [ 14%]
+[2026-12-12 06:28:21] test/test_team.py::test_eaten_flag_kill[2] FAILED  [ 17%]
+[2026-12-12 06:28:21] test/test_team.py::test_eaten_flag_kill[3] FAILED  [ 21%]
+[2026-12-12 06:28:21] test/test_team.py::test_eaten_flag_suicide[0] FAILED [ 25%]
+[2026-12-12 06:28:21] test/test_team.py::test_eaten_flag_suicide[1] FAILED [ 28%]
+[2026-12-12 06:28:21] test/test_team.py::test_eaten_flag_suicide[2] FAILED [ 32%]
+[2026-12-12 06:28:21] test/test_team.py::test_eaten_flag_suicide[3] FAILED [ 35%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[0] FAILED [ 39%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[1] FAILED [ 42%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[2] FAILED [ 46%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[3] FAILED [ 50%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[4] FAILED [ 53%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[5] FAILED [ 57%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[6] FAILED [ 60%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[7] FAILED [ 64%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[8] FAILED [ 67%]
+[2026-12-12 06:28:21] test/test_team.py::test_initial_position[9] FAILED [ 71%]
+[2026-12-12 06:28:21] test/test_team.py::test_bot_attributes FAILED      [ 75%]
+[2026-12-12 06:28:21] test/test_team.py::test_bot_graph FAILED           [ 78%]
+[2026-12-12 06:28:21] test/test_team.py::test_bot_graph_is_half_mutable FAILED [ 82%]
+[2026-12-12 06:28:21] test/test_team.py::test_team_names FAILED          [ 85%]
+[2026-12-12 06:28:21] test/test_team.py::test_team_time FAILED           [ 89%]
+[2026-12-12 06:28:21] test/test_team.py::test_bot_str_repr FAILED        [ 92%]
+[2026-12-12 06:28:21] test/test_team.py::test_bot_html_repr FAILED       [ 96%]
+[2026-12-12 06:28:21] test/test_team.py::test_bot_repr FAILED            [100%]
+
+=================================== FAILURES ===================================
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (stopping)'
+ᗧ red team: 'local-team (inner)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (trackingBot)'
+ᗧ red team: 'local-team (trackingBot)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (move)'
+ᗧ red team: 'local-team (move)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (rough_bot)'
+ᗧ red team: 'local-team (stopping)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (blue)'
+ᗧ red team: 'local-team (red)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (team_1)'
+ᗧ red team: 'local-team (team_2)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (team_1)'
+ᗧ red team: 'local-team (team_2)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+E   TypeError: 'method' object is not iterable
+----------------------------- Captured stdout call -----------------------------
+ᗧ blue team: 'local-team (asserting_team)'
+ᗧ red team: 'local-team (asserting_team)'
+/testbed/pelita/team.py:203: TypeError: 'method' object is not iterable
+=========================== short test summary info ============================
+FAILED test/test_team.py::TestStoppingTeam::test_stopping - TypeError: 'metho...
+FAILED test/test_team.py::test_track_and_kill_count - TypeError: 'method' obj...
+FAILED test/test_team.py::test_eaten_flag_kill[0] - TypeError: 'method' objec...
+FAILED test/test_team.py::test_eaten_flag_kill[1] - TypeError: 'method' objec...
+FAILED test/test_team.py::test_eaten_flag_kill[2] - TypeError: 'method' objec...
+FAILED test/test_team.py::test_eaten_flag_kill[3] - TypeError: 'method' objec...
+FAILED test/test_team.py::test_eaten_flag_suicide[0] - TypeError: 'method' ob...
+FAILED test/test_team.py::test_eaten_flag_suicide[1] - TypeError: 'method' ob...
+FAILED test/test_team.py::test_eaten_flag_suicide[2] - TypeError: 'method' ob...
+FAILED test/test_team.py::test_eaten_flag_suicide[3] - TypeError: 'method' ob...
+FAILED test/test_team.py::test_initial_position[0] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[1] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[2] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[3] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[4] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[5] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[6] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[7] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[8] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_initial_position[9] - TypeError: 'method' obje...
+FAILED test/test_team.py::test_bot_attributes - TypeError: 'method' object is...
+FAILED test/test_team.py::test_bot_graph - TypeError: 'method' object is not ...
+FAILED test/test_team.py::test_bot_graph_is_half_mutable - TypeError: 'method...
+FAILED test/test_team.py::test_team_names - TypeError: 'method' object is not...
+FAILED test/test_team.py::test_team_time - TypeError: 'method' object is not ...
+FAILED test/test_team.py::test_bot_str_repr - TypeError: 'method' object is n...
+FAILED test/test_team.py::test_bot_html_repr - TypeError: 'method' object is ...
+FAILED test/test_team.py::test_bot_repr - TypeError: 'method' object is not i...
+============================== 28 failed in 2.06s ==============================
+Updated 1 path from a3c70353
+SWE-rebench results:
+FAILED

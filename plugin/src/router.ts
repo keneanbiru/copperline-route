@@ -23,6 +23,7 @@ export interface Policy {
   score_engine: ScoreConfig;
   no_switch: { min_calls_between_switches: number };
   floors: { context_tokens_above: number; context_floor_rung: string; after_failed_cheap_retry: string };
+  cold_cache?: { prefer_switch: boolean; step_down_after_clean_calls: number };
   budget: { max_strong_calls_per_task: number; max_calls_per_task: number; cost_ceiling_usd_per_task: number };
   latency: { target_median_call_seconds: number; slow_call_seconds: number };
   sensitive_paths: { patterns: string[]; window_tool_calls: number; min_rung: string };
@@ -75,6 +76,7 @@ export function validatePolicy(p: Policy, prices: PriceTable): string[] {
     for (const m of r.models ?? []) if (!prices[m]) e.push(`rung ${r.name}: model ${m} has no price in prices.json`);
   }
   if (p.start && !["cheap-first", "plan-strong"].includes(p.start.mode)) e.push(`start.mode ${p.start.mode} is not cheap-first or plan-strong`);
+  if (p.cold_cache && !(p.cold_cache.step_down_after_clean_calls >= 0)) e.push("cold_cache.step_down_after_clean_calls must be a number >= 0");
   if (p.sensitive_paths && !Array.isArray(p.sensitive_paths.patterns)) e.push("sensitive_paths.patterns must be a list");
   if (p.budget && typeof p.budget.cost_ceiling_usd_per_task !== "number") e.push("budget.cost_ceiling_usd_per_task must be a number (0 = no ceiling)");
   for (const [what, v] of [["sensitive_paths.min_rung", p.sensitive_paths?.min_rung ?? p.start_rung], ["start_rung", p.start_rung], ["start.plan_rung", p.start?.plan_rung ?? p.start_rung], ["floors.context_floor_rung", p.floors?.context_floor_rung], ["floors.after_failed_cheap_retry", p.floors?.after_failed_cheap_retry], ["subtasks.explore", p.subtasks?.explore], ["subtasks.verify", p.subtasks?.verify], ["subtasks.implement", p.subtasks?.implement]] as const)
@@ -324,7 +326,17 @@ export class Router {
     advice = this.engine.advise(features, { rung: s.rung, topRung: p.rungs.length - 1, cleanCallsOnRung: s.cleanCallsOnRung });
     let target = Math.max(0, Math.min(p.rungs.length - 1, s.rung + advice.move));
 
-    if (target !== s.rung && s.callsSinceSwitch < p.no_switch.min_calls_between_switches && s.routedCalls > 0) {
+    // COLD: the current model's cache is already gone (compaction, or idle past its lifetime), so a switch
+    // throws nothing away. Step down sooner than usual, and do not hold a move back to protect a cache.
+    const lost = p.cold_cache?.prefer_switch && from && this.prices[from] ? this.tracker.lostCache(from, i.nowMs, this.prices[from]) : null;
+    if (lost && advice.move === 0 && !trouble && s.rung > 0 && s.cleanCallsOnRung >= p.cold_cache!.step_down_after_clean_calls) {
+      target = s.rung - 1;
+      rules.push(`COLD: cache already lost (${lost}), stepping down after ${s.cleanCallsOnRung} calm calls instead of ${p.step_down.after_calls_on_rung_without_trouble}`);
+    } else if (lost && target !== s.rung && s.callsSinceSwitch < p.no_switch.min_calls_between_switches) {
+      rules.push(`COLD: cache already lost (${lost}), so HOLD does not apply`);
+    }
+
+    if (!lost && target !== s.rung && s.callsSinceSwitch < p.no_switch.min_calls_between_switches && s.routedCalls > 0) {
       rules.push(`HOLD: only ${s.callsSinceSwitch} calls since the last switch (< ${p.no_switch.min_calls_between_switches})`);
       target = s.rung;
     }

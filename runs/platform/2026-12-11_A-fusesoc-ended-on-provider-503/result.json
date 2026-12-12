@@ -1,0 +1,40 @@
+{
+    "schema_version": 1,
+    "id": "50794a4f-cd62-45e8-9e86-28c36a73dd45",
+    "started_at": "2026-12-12T00:55:36.349259",
+    "updated_at": "2026-12-12T01:00:57.715298",
+    "finished_at": "2026-12-12T01:00:57.715298",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "copperline-pi__google/gemini-3.5-flash-lite__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 0.0
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.0": [
+                            "olofk__fusesoc-776_interface__Hg76btZ"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": 295070,
+        "n_cache_tokens": 146081,
+        "n_output_tokens": 6106,
+        "cost_usd": 0.06434413
+    }
+}

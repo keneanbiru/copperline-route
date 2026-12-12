@@ -17,9 +17,11 @@ Pi request ──> route() (Pi virtual model copperline/auto, runs before every 
 message_end ──> reported usage next to the estimate; cache note updated; errors rerouted
 ```
 
-An engine sees only `Features` and returns `{move: -1|0|+1, why[]}` (`engines/types.ts`). The two engines
-read the same signals and differ in how they weigh them. Neither uses an LLM. A third engine needs only
-that interface. Switch with `COPPERLINE_ENGINE`, `policy.engine`, or `/route engine score`.
+An engine sees only `Features` and returns `{move: -1|0|+1, why[], confidence}` (`engines/types.ts`). A move is one
+step on a ladder where each rung is a model **and** a thinking effort. `rules` compares each signal with a limit;
+`score` adds them up with weights. Neither uses an LLM. Confidence is a fixed formula (how many signals fire, or how
+near they are to their limits): it is logged, not calibrated, and the policy does not use it. A third engine needs
+only this interface. Switch with `COPPERLINE_ENGINE`, `policy.engine`, or `/route engine score`.
 
 ## Routing levels and their context
 
@@ -27,57 +29,64 @@ that interface. Switch with `COPPERLINE_ENGINE`, `policy.engine`, or `/route eng
   the full message list, the previous physical model, a reason (user, continuation, retry, direct) and,
   for retries, the failed message. Router state (rung, counters) is returned to Pi, which stores it on
   the session branch, so it survives compaction.
-- **Level 2, sub-tasks.** The `delegate` tool writes a spec (goal, what is known, files, done-when, rules)
-  to `subtasks/<id>.md` and runs a separate Pi process (`--mode json -p --no-session --no-extensions`)
-  on the model the policy picks for its kind. The child sees only the spec, never the parent's
-  conversation. Its usage is parsed from its JSON events, traced, and added to the parent with
-  `pi.appendUsage`.
+- **Level 2, sub-tasks.** The `delegate` tool writes a spec to `subtasks/<id>.md` and runs a separate Pi process
+  (`--no-session --no-extensions`) on the model the policy picks for its kind. The child sees only the spec, so
+  each part replaces something it cannot see: **goal** (what to do), **what the parent knows** (saves
+  re-exploring), **files** (where to look; also checked against the sensitive-path floor), **done when** (when to
+  stop), **rules** (may it edit; answer briefly, because the answer joins the parent's prompt). Its usage is
+  traced and added to the parent with `pi.appendUsage`.
 
 ## Switch-cost model
 
-For the prompt about to be sent (`P` tokens), each model has a cache note: the prompt size it last
-answered, when, and in which epoch. The tokens it can read from cache are `min(note, P)`, or 0 if the
-note is older than the cache lifetime, from an earlier epoch (compaction), or below the minimum
-cacheable size. A call costs `cached × read + (P − cached) × write + output × out`, with the prices in
-`prices.json`. "Stay" and "switch" are priced for the next call and for 5 calls, with the prompt growing
-2,000 tokens a call. Moving down needs the switch to pay back within 5 calls; moving up is for quality and
-is never blocked by cost. Each decision stores the estimate; the following usage record stores the
-reference cost of what the provider reported, and the difference. The test
-`plugin/test/estimator.test.ts` reproduces the brief's example: staying costs 3,000, switching 15,000.
+Each model has a cache note: the prompt size it last answered, when, and in which epoch. For a prompt of `P`
+tokens the cached part is `min(note, P)`, or 0 if the note is older than the cache lifetime, from before a
+compaction, or below the minimum size. A call costs `cached × read + (P − cached) × write + output × out`.
+`stayVsSwitch` (`estimator.ts`) prices both choices before the call, for the next call and the next 5.
 
-The model also **learns from the bill**: a model that reports no cached tokens twice when a warm cache
-was expected is treated as non-caching from then on. It fired for Gemini in a short local test (prompts of
-about 2,000 tokens). In the Harbor run on a real task, Gemini did report cached tokens (about 12,000 per
-call, 74% hit rate overall), although Google's free-tier price table lists context caching as "Not
-available": that table covers explicit caching, and these reads are implicit. The estimator uses what is
-reported, so both cases are priced correctly. The same run showed a change of thinking effort on Gemini
-(medium to high) followed by a call with 0 cached tokens, which is why effort changes are priced as switches
-(`runs/platform/2026-12-11_harbor-smoke/best-pelita863`).
+**When a switch pays** (600 output tokens, prompt growing 2,000 a call; `node eval/switch-economics.ts`):
+
+| Move at 30,000 prompt tokens | Stay, next call | Switch, next call | Break-even |
+|---|---|---|---|
+| strong (warm) to cheap (cold) | $0.00240 | $0.00081 | at the first call |
+| cheap (warm) to strong (cold) | $0.00021 | $0.01050 | never; done for quality |
+| strong to cheap and back, strong's cache expired | | | 4 cheap calls (2 at 10,000 tokens, 8 at 100,000) |
+
+Going down pays at once because Nemotron's full input price ($0.025) is below even Gemini's cached price
+($0.03). The real cost is coming back, which is why `HOLD` spaces moves out. **If the current model's cache is
+already lost** (compaction, or idle past its lifetime), rule `COLD` prefers switching: it steps down after 2 calm
+calls instead of 6 and lifts `HOLD`. A sub-task starts with no cache, so its model is picked with neither check.
+
+**Estimates against reported usage** (257 calls, five held-out Best runs, plugin 1.0.1): estimated $0.855,
+reported $0.624, so 37% too high in total; median +19%, mean absolute error 63%. The main cause was a bug: after
+two cache misses the plugin marked Gemini as non-caching and never took it back, so 18 later calls that did hit
+the cache were priced as cold. Version 1.1.0 takes it back at the first reported cache read. Replaying the same
+records offline with that fix gives −18% in total and a 35% mean absolute error. Two smaller errors remain: Gemini
+caches about 92% of the prompt we expect, or sometimes none (estimate too low), and the fixed guess of 600 output
+tokens is above the median of 90 (estimate too high).
 
 ## What a switch loses
 
-- **The prompt cache** of the old model (kept by the provider, so going back can find it again). Priced above.
-- **Thinking and signatures.** Pi drops another model's thinking signatures on a switch. Gemini then
-  rejects earlier tool calls that carry no signature: we saw `HTTP 400 … missing a thought_signature`
-  when stepping up from Nemotron to Gemini. The plugin repairs the outgoing request
-  (`before_provider_request`): each unsigned function call gets `skip_thought_signature_validator`, the
-  value Pi's own `google-interactions` adapter uses for calls the model did not sign. The run then
-  passed. See `runs/platform/2026-12-11_plugin-local-4-stepup-subtask`.
-- **Effort.** A change of thinking level can reset a provider's cache, so it is priced and counted as a switch.
+- **The old model's cache**, priced above. A change of thinking effort can lose it too, so it is priced the same way.
+- **The previous model's thinking.** Pi drops another model's thinking blocks, removes its signatures and rewrites
+  tool-call ids for the new provider. The new model sees the text, calls and results, not the reasoning behind them.
+- **A valid history for Gemini.** Gemini rejects tool calls without its own signature (we saw `HTTP 400 … missing a
+  thought_signature`). Just before sending, the plugin adds the marker `skip_thought_signature_validator` to those
+  calls, the value Pi's own `google-interactions` adapter uses. This is the **only** edit the plugin makes to an
+  outgoing request. It adds one metadata field to the copy being sent; no message text, tool call, result or
+  system prompt changes, and the repair does not touch Pi's saved history (`repairGeminiHistory`). The plugin also
+  registers one tool, `delegate`, at start-up; the tool list then stays the same for the whole session.
 
 ## Compaction
 
-Compaction rewrites the history, so no model's cached prefix matches any more. On `session_compact` the
-plugin starts a new cache epoch: every model is cold, and the next switch costs no cache loss. The
-compaction summary itself is a `direct` request and goes to the cheapest usable model. Compaction and
-pauses longer than the cache lifetime are the cheap moments to switch; the estimator sees both as a cold cache.
+Compaction rewrites the history, so no cached prefix matches any more. On `session_compact` the plugin starts a
+new cache epoch: every model is cold, and `COLD` applies. The summary request itself goes to the cheapest model.
 
 ## Errors
 
 Pi 1.9.1 retries only errors it treats as temporary (429, 5xx, "overloaded"), and never "quota exceeded",
 a bad key (401/403) or a 400. For those, if another host can answer, the plugin rests the failed host,
 rewrites the error text at `message_end` (keeping the original) so Pi retries, and routes the retry
-elsewhere, at most 3 times per host. Tested with a deliberately invalid NVIDIA key: the 403 was rerouted
+elsewhere, at most 3 times per host (per-minute limits are not counted). Tested with a deliberately invalid NVIDIA key: the 403 was rerouted
 to OpenRouter and the task passed (`runs/platform/2026-12-11_plugin-local-5-invalid-key-reroute`).
 
 ## Does a model change apply at the next LLM call?

@@ -12,6 +12,8 @@ export interface Advice {
   engine: string;
   move: -1 | 0 | 1;
   why: string[];
+  /** 0 to 1: how strong the evidence is, by a fixed formula (DESIGN.md). Not calibrated; logged, not used by the policy. */
+  confidence: number;
   score?: number;
 }
 
@@ -29,6 +31,11 @@ export interface StepUp {
 export interface StepDown {
   after_calls_on_rung_without_trouble: number;
   or_after_passing_test_run: boolean;
+}
+
+/** The trouble signal closest to its limit, as a share of that limit (1 = at the limit, 0 = no sign of it). */
+export function closestSignal(f: Features, up: StepUp): number {
+  return Math.min(1, Math.max(0, f.consecutiveFailedTools / up.consecutive_failed_tools, f.failingTestRuns / up.failing_test_runs, f.maxSameFileEdits / up.same_file_edits, f.callsWithoutEdit / up.calls_without_edit));
 }
 
 /** Signals that count as trouble (used by both engines and by the clean-call counter). */

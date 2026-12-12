@@ -1,0 +1,37 @@
+{
+  "fail_to_pass": {
+    "test/test_team.py::test_bot_repr": "FAILED"
+  },
+  "pass_to_pass": {
+    "test/test_team.py::TestStoppingTeam::test_stopping": "FAILED",
+    "test/test_team.py::test_track_and_kill_count": "FAILED",
+    "test/test_team.py::test_eaten_flag_kill[0]": "FAILED",
+    "test/test_team.py::test_eaten_flag_kill[1]": "FAILED",
+    "test/test_team.py::test_eaten_flag_kill[2]": "FAILED",
+    "test/test_team.py::test_eaten_flag_kill[3]": "FAILED",
+    "test/test_team.py::test_eaten_flag_suicide[0]": "FAILED",
+    "test/test_team.py::test_eaten_flag_suicide[1]": "FAILED",
+    "test/test_team.py::test_eaten_flag_suicide[2]": "FAILED",
+    "test/test_team.py::test_eaten_flag_suicide[3]": "FAILED",
+    "test/test_team.py::test_initial_position[0]": "FAILED",
+    "test/test_team.py::test_initial_position[1]": "FAILED",
+    "test/test_team.py::test_initial_position[2]": "FAILED",
+    "test/test_team.py::test_initial_position[3]": "FAILED",
+    "test/test_team.py::test_initial_position[4]": "FAILED",
+    "test/test_team.py::test_initial_position[5]": "FAILED",
+    "test/test_team.py::test_initial_position[6]": "FAILED",
+    "test/test_team.py::test_initial_position[7]": "FAILED",
+    "test/test_team.py::test_initial_position[8]": "FAILED",
+    "test/test_team.py::test_initial_position[9]": "FAILED",
+    "test/test_team.py::test_bot_attributes": "FAILED",
+    "test/test_team.py::test_bot_graph": "FAILED",
+    "test/test_team.py::test_bot_graph_is_half_mutable": "FAILED",
+    "test/test_team.py::test_team_names": "FAILED",
+    "test/test_team.py::test_team_time": "FAILED",
+    "test/test_team.py::test_bot_str_repr": "FAILED",
+    "test/test_team.py::test_bot_html_repr": "FAILED"
+  },
+  "fail_to_pass_ok": false,
+  "pass_to_pass_ok": false,
+  "resolved": false
+}

@@ -35,11 +35,12 @@ export class CacheTracker {
 
   /** Compare an expected cache hit with the reported cache read. Returns true when the model is newly marked non-caching. */
   learn(model: string, expectedCached: number, reportedCacheRead: number, after = 2): boolean {
-    if (expectedCached <= 0 || this.noCache.has(model)) return false;
     if (reportedCacheRead > 0) {
       this.misses.set(model, 0);
+      this.noCache.delete(model); // the bill shows a cache read, so the model does cache after all
       return false;
     }
+    if (expectedCached <= 0 || this.noCache.has(model)) return false;
     const n = (this.misses.get(model) ?? 0) + 1;
     this.misses.set(model, n);
     if (n >= after) {
@@ -69,6 +70,17 @@ export class CacheTracker {
     if (nowMs - note.lastUsedMs > price.cache_ttl_seconds * 1000) return 0;
     const cached = Math.min(note.promptTokens, prefixTokens);
     return cached >= price.min_cacheable_tokens ? cached : 0;
+  }
+
+  /**
+   * Why a cache this model did have is gone: the history was compacted, or it sat idle past the cache lifetime.
+   * Null when the cache may still be warm, or when there never was one (no call yet, or a non-caching model).
+   */
+  lostCache(model: string, nowMs: number, price: ModelPrice): "compaction" | "idle gap" | null {
+    const note = this.notes.get(model);
+    if (!note || this.noCache.has(model)) return null;
+    if (note.epoch !== this.epoch) return "compaction";
+    return nowMs - note.lastUsedMs > price.cache_ttl_seconds * 1000 ? "idle gap" : null;
   }
 
   state(model: string, prefixTokens: number, nowMs: number, price: ModelPrice): "warm" | "partial" | "cold" {
